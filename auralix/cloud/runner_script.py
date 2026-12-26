@@ -144,7 +144,8 @@ def main() -> None:
     from auralix.ai.separator import separate_song
 
     audio_path = job_dir / str(job_spec["input_filename"])
-    cache_root = WORK_DIR / "auralix_cache"
+    # Store Demucs/pipeline scratch cache under /tmp so Kaggle only outputs outputs/ + result_manifest.json
+    cache_root = Path("/tmp/auralix_cache")
     out_dir = WORK_DIR / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
 
