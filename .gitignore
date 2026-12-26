@@ -1,0 +1,48 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Secrets / credentials (NEVER commit)
+.env
+.env.*
+.kaggle/
+kaggle.json
+access_token
+credentials.json
+secrets.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Audio files (do not commit songs or generated renders)
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aac
+
+# Runtime / large data & caches
+# (data/hrtf/README.md is kept; run `python scripts/download_hrtf.py` to fetch the SOFA HRTF)
+data/cache/
+data/clarity/
+data/cloud_jobs/
+data/projects/
+data/eval/*.csv
+data/hrtf/*.sofa
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/

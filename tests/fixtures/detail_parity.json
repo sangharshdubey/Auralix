@@ -1,0 +1,7 @@
+{
+  "sample_rate": 44100,
+  "num_samples": 44100,
+  "amount": 70.0,
+  "output_rms_db": -18.9784,
+  "peak_lift_db": 3.85
+}

@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+:root {
+  /* Core hardware palette */
+  --bg-app: #0b0b0e;
+  --bg-panel: #121217;
+  --bg-surface: #17171d;
+  --bg-elevated: #1e1e26;
+  --border-subtle: #26262f;
+  --border-strong: #373744;
+
+  /* Text hierarchy */
+  --text-primary: #f2efe9;
+  --text-secondary: #8e8d96;
+  --text-muted: #5d5c66;
+
+  /* Single intentional accent */
+  --accent: #ffb347;
+  --accent-dim: rgba(255, 179, 71, 0.16);
+  --accent-border: rgba(255, 179, 71, 0.45);
+
+  /* Semantic meter / status stops */
+  --led-ok: #5cd675;
+  --led-warn: #ffb347;
+  --led-clip: #ff5959;
+  --status-offline: #686772;
+
+  /* Typography */
+  --font-display: "Syne", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  /* Strict 2 corner radius tokens */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  /* 8px grid */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.micro-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.panel-surface {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 180ms ease-out, background-color 180ms ease-out, color 180ms ease-out;
+}
+
+.ctrl-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ctrl-btn-active {
+  border-color: var(--accent-border);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* Custom hairline scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-app);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.daw-main-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 276px;
+}
+
+.daw-main-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 1120px) {
+  html,
+  body,
+  #root {
+    overflow: auto;
+  }
+  .daw-main-grid {
+    grid-template-columns: 1fr;
+    overflow: visible !important;
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.2",
+  "gpu_name": "NVIDIA GeForce RTX 2050",
+  "hrtf_file": "mit_kemar_normal_pinna.sofa",
+  "sample_rate": 44100,
+  "block_size": 2048,
+  "clip_duration_s": 10.0,
+  "binaural_dry": {
+    "avg_elapsed_s": 0.2601,
+    "rtf": 0.026,
+    "sec_per_min_audio": 1.56
+  },
+  "binaural_with_room": {
+    "avg_elapsed_s": 0.3666,
+    "rtf": 0.0367,
+    "sec_per_min_audio": 2.2
+  },
+  "head_tracking_dsp": {
+    "iterations": 10000,
+    "us_per_update": 18.27,
+    "ms_per_update": 0.01827
+  },
+  "demucs_separation": {
+    "model": "htdemucs",
+    "segment_seconds": 5,
+    "device": "cuda",
+    "elapsed_s": 9.062,
+    "rtf": 0.9062,
+    "sec_per_min_audio": 54.37
+  }
+}

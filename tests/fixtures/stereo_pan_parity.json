@@ -1,0 +1,98 @@
+{
+  "pan_cases": [
+    {
+      "azimuth_deg": 90.0,
+      "gain_l": 1.0,
+      "gain_r": 0.0
+    },
+    {
+      "azimuth_deg": 45.0,
+      "gain_l": 0.973658,
+      "gain_r": 0.228014
+    },
+    {
+      "azimuth_deg": 0.0,
+      "gain_l": 0.707107,
+      "gain_r": 0.707107
+    },
+    {
+      "azimuth_deg": -45.0,
+      "gain_l": 0.228014,
+      "gain_r": 0.973658
+    },
+    {
+      "azimuth_deg": -90.0,
+      "gain_l": 0.0,
+      "gain_r": 1.0
+    },
+    {
+      "azimuth_deg": 180.0,
+      "gain_l": 0.707107,
+      "gain_r": 0.707107
+    }
+  ],
+  "split_cases": [
+    {
+      "azimuth_deg": 0.0,
+      "width": 0.0,
+      "expected": [
+        {
+          "azimuth_deg": 0.0,
+          "gain_weight": 1.0
+        }
+      ]
+    },
+    {
+      "azimuth_deg": 0.0,
+      "width": 0.02,
+      "expected": [
+        {
+          "azimuth_deg": 0.0,
+          "gain_weight": 1.0
+        }
+      ]
+    },
+    {
+      "azimuth_deg": 0.0,
+      "width": 0.25,
+      "expected": [
+        {
+          "azimuth_deg": 24.0,
+          "gain_weight": 0.5
+        },
+        {
+          "azimuth_deg": -24.0,
+          "gain_weight": 0.5
+        }
+      ]
+    },
+    {
+      "azimuth_deg": 30.0,
+      "width": 0.5,
+      "expected": [
+        {
+          "azimuth_deg": 68.0,
+          "gain_weight": 0.5
+        },
+        {
+          "azimuth_deg": -8.0,
+          "gain_weight": 0.5
+        }
+      ]
+    },
+    {
+      "azimuth_deg": -45.0,
+      "width": 0.9,
+      "expected": [
+        {
+          "azimuth_deg": -7.0,
+          "gain_weight": 0.5
+        },
+        {
+          "azimuth_deg": -83.0,
+          "gain_weight": 0.5
+        }
+      ]
+    }
+  ]
+}

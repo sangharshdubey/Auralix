@@ -1,0 +1,320 @@
+{
+  "sample_rate": 44100.0,
+  "freqs_hz": [
+    20.0,
+    31.25,
+    62.5,
+    125.0,
+    180.0,
+    250.0,
+    500.0,
+    1000.0,
+    2000.0,
+    4000.0,
+    8000.0,
+    12000.0,
+    16000.0
+  ],
+  "cases": [
+    {
+      "name": "earbuds_preset",
+      "bands": [
+        {
+          "id": "b1",
+          "type": "lowshelf",
+          "freq_hz": 31.25,
+          "gain_db": 1.5,
+          "q": 0.707,
+          "enabled": true
+        },
+        {
+          "id": "b2",
+          "type": "peaking",
+          "freq_hz": 62.5,
+          "gain_db": 2.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b3",
+          "type": "peaking",
+          "freq_hz": 125.0,
+          "gain_db": 1.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b4",
+          "type": "peaking",
+          "freq_hz": 250.0,
+          "gain_db": -0.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b5",
+          "type": "peaking",
+          "freq_hz": 500.0,
+          "gain_db": -0.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b6",
+          "type": "peaking",
+          "freq_hz": 1000.0,
+          "gain_db": 0.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b7",
+          "type": "peaking",
+          "freq_hz": 2000.0,
+          "gain_db": 0.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b8",
+          "type": "peaking",
+          "freq_hz": 4000.0,
+          "gain_db": 1.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b9",
+          "type": "peaking",
+          "freq_hz": 8000.0,
+          "gain_db": 1.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b10",
+          "type": "highshelf",
+          "freq_hz": 16000.0,
+          "gain_db": 1.0,
+          "q": 0.707,
+          "enabled": true
+        }
+      ],
+      "autoeq_preamp_db": null,
+      "response_db": [
+        1.533004,
+        1.423653,
+        2.35632,
+        1.43929,
+        0.504271,
+        -0.197271,
+        -0.495226,
+        0.102873,
+        0.98506,
+        2.015189,
+        1.908359,
+        0.777702,
+        0.671856
+      ],
+      "peak_db": 2.3595,
+      "headroom_db": -2.3595
+    },
+    {
+      "name": "speakers_preset",
+      "bands": [
+        {
+          "id": "b1",
+          "type": "lowshelf",
+          "freq_hz": 31.25,
+          "gain_db": -3.0,
+          "q": 0.707,
+          "enabled": true
+        },
+        {
+          "id": "b2",
+          "type": "peaking",
+          "freq_hz": 62.5,
+          "gain_db": -2.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b3",
+          "type": "peaking",
+          "freq_hz": 125.0,
+          "gain_db": -1.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b4",
+          "type": "peaking",
+          "freq_hz": 250.0,
+          "gain_db": 0.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b5",
+          "type": "peaking",
+          "freq_hz": 500.0,
+          "gain_db": 0.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b6",
+          "type": "peaking",
+          "freq_hz": 1000.0,
+          "gain_db": 0.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b7",
+          "type": "peaking",
+          "freq_hz": 2000.0,
+          "gain_db": 1.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b8",
+          "type": "peaking",
+          "freq_hz": 4000.0,
+          "gain_db": 1.0,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b9",
+          "type": "peaking",
+          "freq_hz": 8000.0,
+          "gain_db": 0.5,
+          "q": 1.0,
+          "enabled": true
+        },
+        {
+          "id": "b10",
+          "type": "highshelf",
+          "freq_hz": 16000.0,
+          "gain_db": 0.5,
+          "q": 0.707,
+          "enabled": true
+        }
+      ],
+      "autoeq_preamp_db": null,
+      "response_db": [
+        -2.816434,
+        -2.182532,
+        -2.484256,
+        -1.615945,
+        -0.889683,
+        -0.389388,
+        0.137155,
+        0.849783,
+        1.466046,
+        1.44887,
+        0.812973,
+        0.320952,
+        0.320575
+      ],
+      "peak_db": 1.4805,
+      "headroom_db": -1.4805
+    },
+    {
+      "name": "overlapping_boost",
+      "bands": [
+        {
+          "id": "o1",
+          "type": "peaking",
+          "freq_hz": 125.0,
+          "gain_db": 6.0,
+          "q": 0.6,
+          "enabled": true
+        },
+        {
+          "id": "o2",
+          "type": "peaking",
+          "freq_hz": 250.0,
+          "gain_db": 6.0,
+          "q": 0.6,
+          "enabled": true
+        }
+      ],
+      "autoeq_preamp_db": null,
+      "response_db": [
+        0.559058,
+        1.308282,
+        4.335848,
+        9.30271,
+        10.082598,
+        9.30271,
+        4.333868,
+        1.304482,
+        0.34083,
+        0.082917,
+        0.017388,
+        0.005407,
+        0.001511
+      ],
+      "peak_db": 10.0845,
+      "headroom_db": -10.0845
+    },
+    {
+      "name": "autoeq_hd650_sample",
+      "bands": [
+        {
+          "id": "aeq1",
+          "type": "lowshelf",
+          "freq_hz": 105.0,
+          "gain_db": 5.5,
+          "q": 0.7,
+          "enabled": true
+        },
+        {
+          "id": "aeq2",
+          "type": "peaking",
+          "freq_hz": 220.0,
+          "gain_db": -2.4,
+          "q": 1.2,
+          "enabled": true
+        },
+        {
+          "id": "aeq3",
+          "type": "peaking",
+          "freq_hz": 3500.0,
+          "gain_db": 3.2,
+          "q": 2.1,
+          "enabled": true
+        },
+        {
+          "id": "aeq4",
+          "type": "highshelf",
+          "freq_hz": 10000.0,
+          "gain_db": -1.5,
+          "q": 0.7,
+          "enabled": true
+        }
+      ],
+      "autoeq_preamp_db": -6.2,
+      "response_db": [
+        5.474091,
+        5.409652,
+        4.681365,
+        1.081403,
+        -1.314385,
+        -1.992634,
+        -0.382325,
+        -0.017753,
+        0.412119,
+        2.338574,
+        -0.200585,
+        -1.090766,
+        -1.448633
+      ],
+      "peak_db": 5.4741,
+      "headroom_db": -6.2
+    }
+  ]
+}

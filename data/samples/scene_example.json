@@ -1,0 +1,35 @@
+{
+  "format": "auralix-scene",
+  "version": "1.0",
+  "name": "Example Stereo Split (Wide L/R)",
+  "hrtf": "mit_kemar",
+  "sample_rate": 44100,
+  "room": {
+    "enabled": false,
+    "size": 0.45,
+    "damping": 0.5,
+    "wet_mix": 0.22
+  },
+  "objects": [
+    {
+      "id": "left_src",
+      "name": "Left Channel",
+      "position": { "x": -1.8, "y": 0.1, "z": -0.6 },
+      "gain": 1.0,
+      "size": 0.1,
+      "mute": false,
+      "solo": false,
+      "color": "#FFB347"
+    },
+    {
+      "id": "right_src",
+      "name": "Right Channel",
+      "position": { "x": 1.8, "y": 0.1, "z": -0.6 },
+      "gain": 1.0,
+      "size": 0.1,
+      "mute": false,
+      "solo": false,
+      "color": "#E0DED8"
+    }
+  ]
+}
