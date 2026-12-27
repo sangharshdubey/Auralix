@@ -251,13 +251,29 @@ def render_scene_for_output(
     tuning = scene.output_tuning
 
     # Step 1: Unnormalized branch render (BinauralRenderer stays untouched)
+    from auralix.engine.dynamic_renderer import (
+        render_scene_dynamic,
+        render_stereo_speaker_scene_dynamic,
+        scene_has_dynamic_motion,
+    )
+
+    is_dynamic = scene_has_dynamic_motion(scene)
+
     if tuning.preset == "speakers":
-        mix = render_stereo_speaker_scene(
-            scene=scene,
-            sources=sources,
-            config=cfg,
-            reference_stereo=reference_stereo,
-        )
+        if is_dynamic:
+            mix = render_stereo_speaker_scene_dynamic(
+                scene=scene,
+                sources=sources,
+                config=cfg,
+                reference_stereo=reference_stereo,
+            )
+        else:
+            mix = render_stereo_speaker_scene(
+                scene=scene,
+                sources=sources,
+                config=cfg,
+                reference_stereo=reference_stereo,
+            )
     else:
         if hrtf is None:
             raise ValueError(
@@ -265,12 +281,21 @@ def render_scene_for_output(
                 "Select 'speakers' to render without HRTF."
             )
         unnorm_cfg = replace(cfg, normalize_output=False, loudness_match=False)
-        renderer = BinauralRenderer(hrtf=hrtf, config=unnorm_cfg)
-        mix = renderer.render_scene(
-            scene=scene,
-            sources=sources,
-            reference_stereo=reference_stereo,
-        )
+        if is_dynamic:
+            mix = render_scene_dynamic(
+                scene=scene,
+                sources=sources,
+                hrtf=hrtf,
+                config=unnorm_cfg,
+                reference_stereo=reference_stereo,
+            )
+        else:
+            renderer = BinauralRenderer(hrtf=hrtf, config=unnorm_cfg)
+            mix = renderer.render_scene(
+                scene=scene,
+                sources=sources,
+                reference_stereo=reference_stereo,
+            )
 
     if mix.size == 0:
         return mix
