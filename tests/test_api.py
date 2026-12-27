@@ -326,3 +326,50 @@ def test_render_resamples_48khz_reference_instead_of_dropping(tmp_path: Path) ->
         / (np.linalg.norm(orig_44k[:n]) * np.linalg.norm(rendered[:n]) + 1e-12)
     )
     assert corr > 0.999, f"Expected resampled reference blend (corr > 0.999), got {corr:.4f}"
+
+
+def test_eval_results_saves_and_upgrades_scene_settings(tmp_path: Path) -> None:
+    """Blind Test saves spatial_amount, detail, preset, and lufs_match_ab (and upgrades older CSVs)."""
+    client = _build_client(tmp_path)
+    csv_path = tmp_path / "eval" / "results.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path.write_text(
+        "timestamp,listener_id,song_name,auralix_clip,preferred,immersion,clarity,naturalness,notes\n"
+        "2026-12-23T14:26:42+00:00,L01,Ashke.mp3,X,original,5,5,5,\n",
+        encoding="utf-8",
+    )
+
+    resp = client.post(
+        "/api/eval/results",
+        json={
+            "listener_id": "L02",
+            "song_name": "Lalkara.mp3",
+            "auralix_clip": "Y",
+            "preferred": "auralix",
+            "immersion": 5,
+            "clarity": 4,
+            "naturalness": 4,
+            "notes": "wider stage",
+            "spatial_amount": 0.5,
+            "detail_enabled": False,
+            "detail_amount": 0.0,
+            "preset": "headphones",
+            "lufs_match_ab": True,
+        },
+    )
+    assert resp.status_code == 201
+    listed = client.get("/api/eval/results").json()
+    assert len(listed["results"]) == 2
+    old_row, new_row = listed["results"]
+    assert old_row["listener_id"] == "L01"
+    assert old_row["spatial_amount"] is None
+    assert new_row["spatial_amount"] == 0.5
+    assert new_row["detail_enabled"] is False
+    assert new_row["detail_amount"] == 0.0
+    assert new_row["preset"] == "headphones"
+    assert new_row["lufs_match_ab"] is True
+
+    csv_text = client.get("/api/eval/results.csv").text
+    header = csv_text.splitlines()[0]
+    for col in ("spatial_amount", "detail_enabled", "detail_amount", "preset", "lufs_match_ab"):
+        assert col in header

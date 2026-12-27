@@ -113,6 +113,11 @@ export interface EvalSubmission {
   clarity: number;
   naturalness: number;
   notes?: string;
+  spatial_amount?: number | null;
+  detail_enabled?: boolean | null;
+  detail_amount?: number | null;
+  preset?: 'headphones' | 'earbuds' | 'speakers' | null;
+  lufs_match_ab?: boolean | null;
 }
 
 export interface EvalSummary {

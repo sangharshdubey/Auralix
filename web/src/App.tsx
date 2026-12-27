@@ -948,6 +948,7 @@ function MainStudioApp() {
       {viewMode === 'eval' ? (
         <EvaluationView
           song={song}
+          scene={scene}
           isPlaying={isPlaying}
           onTogglePlay={handleTogglePlay}
           onSwitchMode={handleAbChange}

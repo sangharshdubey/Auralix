@@ -75,6 +75,11 @@ class EvalResultCreate(BaseModel):
     clarity: int = Field(..., ge=1, le=5)
     naturalness: int = Field(..., ge=1, le=5)
     notes: str = Field(default="", max_length=240)
+    spatial_amount: float | None = Field(default=None, ge=0.0, le=1.0)
+    detail_enabled: bool | None = Field(default=None)
+    detail_amount: float | None = Field(default=None, ge=0.0, le=100.0)
+    preset: Literal["headphones", "earbuds", "speakers"] | None = Field(default=None)
+    lufs_match_ab: bool | None = Field(default=None)
 
 
 EVAL_CSV_FIELDS = [
@@ -87,6 +92,11 @@ EVAL_CSV_FIELDS = [
     "clarity",
     "naturalness",
     "notes",
+    "spatial_amount",
+    "detail_enabled",
+    "detail_amount",
+    "preset",
+    "lufs_match_ab",
 ]
 _eval_lock = threading.Lock()
 
@@ -936,9 +946,28 @@ def add_eval_result(request: Request, entry: EvalResultCreate) -> dict[str, Any]
         "clarity": entry.clarity,
         "naturalness": entry.naturalness,
         "notes": entry.notes.strip(),
+        "spatial_amount": "" if entry.spatial_amount is None else round(float(entry.spatial_amount), 3),
+        "detail_enabled": "" if entry.detail_enabled is None else str(bool(entry.detail_enabled)).lower(),
+        "detail_amount": "" if entry.detail_amount is None else round(float(entry.detail_amount), 1),
+        "preset": "" if entry.preset is None else entry.preset,
+        "lufs_match_ab": "" if entry.lufs_match_ab is None else str(bool(entry.lufs_match_ab)).lower(),
     }
     with _eval_lock:
-        write_header = not csv_path.is_file() or csv_path.stat().st_size == 0
+        if csv_path.is_file() and csv_path.stat().st_size > 0:
+            # Upgrade header in place if an older CSV lacks the new setting columns
+            with csv_path.open("r", newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                existing_fields = list(reader.fieldnames or [])
+                existing_rows = list(reader)
+            if existing_fields != EVAL_CSV_FIELDS:
+                with csv_path.open("w", newline="", encoding="utf-8") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=EVAL_CSV_FIELDS)
+                    writer.writeheader()
+                    for old in existing_rows:
+                        writer.writerow({k: old.get(k, "") for k in EVAL_CSV_FIELDS})
+            write_header = False
+        else:
+            write_header = True
         with csv_path.open("a", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=EVAL_CSV_FIELDS)
             if write_header:
@@ -969,6 +998,11 @@ def list_eval_results(request: Request) -> dict[str, Any]:
                                 "clarity": int(raw.get("clarity", 0)),
                                 "naturalness": int(raw.get("naturalness", 0)),
                                 "notes": raw.get("notes", ""),
+                                "spatial_amount": float(raw["spatial_amount"]) if raw.get("spatial_amount") not in (None, "") else None,
+                                "detail_enabled": raw["detail_enabled"].lower() == "true" if raw.get("detail_enabled") not in (None, "") else None,
+                                "detail_amount": float(raw["detail_amount"]) if raw.get("detail_amount") not in (None, "") else None,
+                                "preset": raw.get("preset") or None,
+                                "lufs_match_ab": raw["lufs_match_ab"].lower() == "true" if raw.get("lufs_match_ab") not in (None, "") else None,
                             }
                         )
                     except (ValueError, TypeError):

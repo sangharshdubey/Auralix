@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Pause, Play, RefreshCw } from 'lucide-react';
 import { fetchEvalResults, submitEvalResult, type EvalSummary } from '../api/client';
-import type { AbMode, SongSummary } from '../types/auralix';
+import type { AbMode, AuralixScene, SongSummary } from '../types/auralix';
 
 interface EvaluationViewProps {
   song: SongSummary | null;
+  scene?: AuralixScene;
   isPlaying: boolean;
   onTogglePlay: () => void;
   onSwitchMode: (mode: AbMode) => void;
@@ -37,6 +38,7 @@ const RatingRow: React.FC<{
 
 export const EvaluationView: React.FC<EvaluationViewProps> = ({
   song,
+  scene,
   isPlaying,
   onTogglePlay,
   onSwitchMode,
@@ -95,6 +97,11 @@ export const EvaluationView: React.FC<EvaluationViewProps> = ({
         clarity,
         naturalness,
         notes,
+        spatial_amount: scene?.spatial_amount ?? null,
+        detail_enabled: scene?.detail?.enabled ?? null,
+        detail_amount: scene?.detail?.amount ?? null,
+        preset: scene?.output_tuning?.preset ?? null,
+        lufs_match_ab: scene?.output_tuning?.lufs_match_ab ?? null,
       });
       setRevealed(true);
       setFeedback('Saved to data/eval/results.csv');
