@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WebAudioSpatialEngine } from '../audio/webAudioEngine';
+import { computeAbMatchScales, WebAudioSpatialEngine } from '../audio/webAudioEngine';
 import { DEFAULT_DEMO_SCENE } from '../audio/presets';
 import { azimuthToStereoPan, defaultTuningForPreset, distanceAttenuationGain } from '../audio/outputTuning';
 
@@ -39,5 +39,26 @@ describe('Output Tuning Phase D — WebAudioSpatialEngine integration', () => {
     expect(distanceAttenuationGain(1.0)).toBeCloseTo(1.0, 5);
     expect(distanceAttenuationGain(2.0)).toBeCloseTo(0.5, 5);
     expect(distanceAttenuationGain(0.05)).toBeCloseTo(4.0, 5); // clamped at min 0.25 m
+  });
+
+  it('trims the louder bus down in live A/B and never boosts hot masters into limiter', () => {
+    // Hot master: Original (-6.5 LUFS) louder than Spatial (-9.0 LUFS) -> lower Original, keep Spatial 1.0
+    const hot = computeAbMatchScales(-6.5, -9.0, true);
+    expect(hot.spatScale).toBe(1.0);
+    expect(hot.origScale).toBeCloseTo(Math.pow(10, -2.5 / 20), 5);
+    expect(hot.trimDb).toBe(-2.5);
+
+    // Spatial louder than Original -> lower Spatial, keep Original 1.0
+    const loudSpat = computeAbMatchScales(-14.0, -12.0, true);
+    expect(loudSpat.origScale).toBe(1.0);
+    expect(loudSpat.spatScale).toBeCloseTo(Math.pow(10, -2.0 / 20), 5);
+    expect(loudSpat.trimDb).toBe(-2.0);
+
+    // Disabled -> unity on both buses
+    expect(computeAbMatchScales(-6.5, -9.0, false)).toEqual({
+      origScale: 1.0,
+      spatScale: 1.0,
+      trimDb: 0,
+    });
   });
 });

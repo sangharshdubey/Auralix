@@ -122,6 +122,26 @@ function buildReverbIR(
  *     matching `auralix/engine/true_peak_limiter.py`.
  *   - ITU-R BS.1770-4 LUFS-matched A/B monitoring trim.
  */
+export function computeAbMatchScales(
+  originalLufs: number | null,
+  spatialLufs: number | null,
+  enabled: boolean
+): { origScale: number; spatScale: number; trimDb: number } {
+  if (!enabled || originalLufs === null || spatialLufs === null || originalLufs <= -65 || spatialLufs <= -65) {
+    return { origScale: 1.0, spatScale: 1.0, trimDb: 0 };
+  }
+  const diffDb = Math.max(-12, Math.min(12, spatialLufs - originalLufs));
+  if (diffDb < 0) {
+    // Hot master: lower Original bus rather than pushing Spatial into the limiter
+    return { origScale: Math.pow(10, diffDb / 20), spatScale: 1.0, trimDb: Number(diffDb.toFixed(2)) };
+  }
+  if (diffDb > 0) {
+    // Spatial is louder: lower Spatial bus down to Original
+    return { origScale: 1.0, spatScale: Math.pow(10, -diffDb / 20), trimDb: Number((-diffDb).toFixed(2)) };
+  }
+  return { origScale: 1.0, spatScale: 1.0, trimDb: 0 };
+}
+
 export class WebAudioSpatialEngine {
   private ctx: AudioContext | null = null;
   private originalBuffer: AudioBuffer | null = null;
@@ -789,23 +809,20 @@ export class WebAudioSpatialEngine {
     const spatialAmt = Math.max(0, Math.min(1, this.lastScene?.spatial_amount ?? 0.7));
     const lufsMatch = this.getOutputTuning().lufs_match_ab;
 
-    let trimGain = 1.0;
-    if (
-      lufsMatch &&
-      this.originalLufs !== null &&
-      this.spatialLufs !== null &&
-      this.originalLufs > -65 &&
-      this.spatialLufs > -65
-    ) {
-      const deltaDb = Math.max(-12, Math.min(12, this.originalLufs - this.spatialLufs));
-      trimGain = Math.pow(10, deltaDb / 20);
-      this.lastAbTrimDb = Number(deltaDb.toFixed(2));
-    } else {
-      this.lastAbTrimDb = 0;
-    }
+    const { origScale, spatScale, trimDb } = computeAbMatchScales(
+      this.originalLufs,
+      this.spatialLufs,
+      lufsMatch
+    );
+    this.lastAbTrimDb = trimDb;
 
-    const origTarget = mode === 'original' ? 1.0 : this.stemBuffers.size > 0 ? 1.0 - spatialAmt : 1.0;
-    const spatTarget = mode === 'spatial' ? spatialAmt * trimGain : 0.0;
+    const origTarget =
+      mode === 'original'
+        ? origScale
+        : this.stemBuffers.size > 0
+          ? (1.0 - spatialAmt) * origScale
+          : origScale;
+    const spatTarget = mode === 'spatial' ? spatialAmt * spatScale : 0.0;
     this.originalBus.gain.cancelScheduledValues(now);
     this.spatialBus.gain.cancelScheduledValues(now);
     this.originalBus.gain.setTargetAtTime(origTarget, now, rampSeconds / 3);

@@ -19,7 +19,7 @@ from typing import Mapping
 
 import numpy as np
 
-from auralix.engine.clarity import measure_lufs
+from auralix.engine.clarity import measure_lufs, true_peak_linear
 from auralix.engine.coords import cartesian_to_spherical
 from auralix.engine.detail import apply_detail_processor
 from auralix.engine.dialogue import compute_ducking_envelope, enhance_dialogue_track
@@ -330,11 +330,21 @@ def render_scene_for_output(
     if not cfg.normalize_output:
         return mix
 
+    # Safe peak-cap helper: never push a hot master harder into the -1 dBTP limiter.
+    def _cap_gain_to_ceiling(arr: np.ndarray, requested_db: float) -> float:
+        ceiling_lin = 10.0 ** (float(cfg.true_peak_limit_dbtp) / 20.0)
+        cur_tp_lin = true_peak_linear(arr, oversample=8)
+        if cur_tp_lin <= 1e-12:
+            return requested_db
+        max_no_limit_db = 20.0 * math.log10(ceiling_lin / cur_tp_lin)
+        return min(requested_db, max_no_limit_db)
+
     if scene.loudness_mode == "headroom":
         cur_lufs = measure_lufs(mix, cfg.sample_rate)
         if cur_lufs > -65.0:
             delta_db = max(-24.0, min(18.0, float(cfg.headroom_lufs) - cur_lufs))
-            mix = mix * (10.0 ** (delta_db / 20.0))
+            safe_db = _cap_gain_to_ceiling(mix, delta_db)
+            mix = mix * (10.0 ** (safe_db / 20.0))
         limited, _gr_db = limit_true_peak_lookahead(
             mix,
             sample_rate=cfg.sample_rate,
@@ -350,7 +360,9 @@ def render_scene_for_output(
         cur_lufs = measure_lufs(mix, cfg.sample_rate)
         if cur_lufs > -65.0 and ref_lufs > -65.0:
             delta_db = max(-24.0, min(24.0, ref_lufs - cur_lufs))
-            mix = mix * (10.0 ** (delta_db / 20.0))
+            # Never push a hot render into the limiter; A/B and QA lower the Original instead.
+            safe_db = _cap_gain_to_ceiling(mix, delta_db)
+            mix = mix * (10.0 ** (safe_db / 20.0))
         limited, _gr_db = limit_true_peak_lookahead(
             mix,
             sample_rate=cfg.sample_rate,
@@ -359,6 +371,9 @@ def render_scene_for_output(
         return limited
 
     if cfg.loudness_match:
+        safe_db = _cap_gain_to_ceiling(mix, 0.0)
+        if safe_db < 0.0:
+            mix = mix * (10.0 ** (safe_db / 20.0))
         limited, _gr_db = limit_true_peak_lookahead(
             mix,
             sample_rate=cfg.sample_rate,

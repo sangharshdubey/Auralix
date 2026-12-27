@@ -120,3 +120,45 @@ def test_qa_cli_resamples_48khz_original_to_stem_rate(tmp_path) -> None:
     data = json.loads(json_out.read_text(encoding="utf-8"))
     assert data["sample_rate"] == 44100
     assert data["reconstruction_snr_db"] > 100.0
+
+
+def test_hot_master_never_pushed_into_limiter_and_qa_lowers_original() -> None:
+    """Hot master (+1.5 dBTP) keeps -1 dBTP ceiling without boosting into limiter; QA lowers Original."""
+    from auralix.engine.output_tuning import render_scene_for_output
+    from auralix.engine.renderer import RendererConfig
+    from auralix.engine.scene import AudioObject, AuralixScene, OutputTuningConfig, RoomConfig
+
+    t = np.arange(SR * 2, dtype=np.float64) / SR
+    # Very hot stereo track (+1.5 dBTP, ~ -4.5 LUFS)
+    hot = np.stack(
+        [1.18 * np.sin(2 * np.pi * 440 * t), 1.18 * np.sin(2 * np.pi * 550 * t)], axis=1
+    )
+    scene = AuralixScene(
+        name="Hot Master",
+        sample_rate=SR,
+        spatial_amount=0.0,
+        loudness_mode="match",
+        room=RoomConfig(enabled=False),
+        output_tuning=OutputTuningConfig(preset="speakers", eq_bypass=True, include_eq_in_export=False),
+        objects=[AudioObject(id="lead", name="Lead", position={"x": 0.0, "y": 0.0, "z": -1.0})],
+    )
+    cfg = RendererConfig(
+        sample_rate=SR, normalize_output=True, loudness_match=True, true_peak_limit_dbtp=-1.0
+    )
+    rendered = render_scene_for_output(
+        scene=scene, sources={"lead": hot}, hrtf=None, config=cfg, reference_stereo=hot
+    )
+    rep = build_qa_report(hot, rendered, SR, audio_name="hot.wav", preset="speakers")
+
+    # Render stays strictly at/below -1.0 dBTP (8x Kaiser) and raw figures are kept honestly
+    assert rep.render_true_peak_dbtp <= -0.99
+    assert rep.original_true_peak_dbtp > 1.0
+    assert rep.original_lufs > rep.render_lufs + 1.5
+    # Matched A/B lowers the Original (never boosts the render) so matched delta is ~0.00 LU
+    assert rep.original_match_trim_db < -1.5
+    assert rep.render_match_trim_db == pytest.approx(0.0, abs=1e-6)
+    assert rep.matched_lufs_delta_lu == pytest.approx(0.0, abs=0.05)
+
+    md = format_qa_markdown(rep)
+    assert "Integrated Loudness — Raw (LUFS)" in md
+    assert "Integrated Loudness — Matched A/B (LUFS)" in md

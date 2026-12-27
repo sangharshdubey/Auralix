@@ -62,7 +62,13 @@ class QaReport:
     original_lufs: float
     render_lufs: float
     lufs_delta_lu: float
+    original_match_trim_db: float
+    render_match_trim_db: float
+    matched_original_lufs: float
+    matched_render_lufs: float
+    matched_lufs_delta_lu: float
     original_true_peak_dbtp: float
+    matched_original_true_peak_dbtp: float
     render_true_peak_dbtp: float
     reconstruction_snr_db: float | None
     mono_fold_down: MonoFoldDownStats
@@ -190,6 +196,20 @@ def build_qa_report(
     orig_tp = measure_true_peak_8x_kaiser_dbtp(orig_n)
     rend_tp = measure_true_peak_8x_kaiser_dbtp(rend_n)
 
+    # Loudness-matched A/B comparison: always lower the louder track (never push hot masters into limiter)
+    if orig_lufs > rend_lufs and orig_lufs > -65.0 and rend_lufs > -65.0:
+        orig_trim_db = rend_lufs - orig_lufs
+        rend_trim_db = 0.0
+    elif rend_lufs > orig_lufs and orig_lufs > -65.0 and rend_lufs > -65.0:
+        orig_trim_db = 0.0
+        rend_trim_db = orig_lufs - rend_lufs
+    else:
+        orig_trim_db = 0.0
+        rend_trim_db = 0.0
+    matched_orig_lufs = orig_lufs + orig_trim_db
+    matched_rend_lufs = rend_lufs + rend_trim_db
+    matched_orig_tp = orig_tp + orig_trim_db
+
     orig_mono_loss = compute_mono_fold_down_loss_db(orig_n)
     rend_mono_loss = compute_mono_fold_down_loss_db(rend_n)
     mono_stats = MonoFoldDownStats(
@@ -215,7 +235,13 @@ def build_qa_report(
         original_lufs=round(orig_lufs, 2),
         render_lufs=round(rend_lufs, 2),
         lufs_delta_lu=round(rend_lufs - orig_lufs, 2),
+        original_match_trim_db=round(orig_trim_db, 2),
+        render_match_trim_db=round(rend_trim_db, 2),
+        matched_original_lufs=round(matched_orig_lufs, 2),
+        matched_render_lufs=round(matched_rend_lufs, 2),
+        matched_lufs_delta_lu=round(matched_rend_lufs - matched_orig_lufs, 2),
         original_true_peak_dbtp=round(orig_tp, 2),
+        matched_original_true_peak_dbtp=round(matched_orig_tp, 2),
         render_true_peak_dbtp=round(rend_tp, 2),
         reconstruction_snr_db=snr_db,
         mono_fold_down=mono_stats,
@@ -240,8 +266,10 @@ def format_qa_markdown(report: QaReport) -> str:
         "",
         "| Metric | Original | Render | Difference |",
         "| :--- | ---: | ---: | ---: |",
-        f"| **Integrated Loudness (LUFS)** | {report.original_lufs:.2f} LUFS | {report.render_lufs:.2f} LUFS | {report.lufs_delta_lu:+.2f} LU |",
-        f"| **True Peak (8× Kaiser dBTP)** | {report.original_true_peak_dbtp:.2f} dBTP | {report.render_true_peak_dbtp:.2f} dBTP | {report.render_true_peak_dbtp - report.original_true_peak_dbtp:+.2f} dB |",
+        f"| **Integrated Loudness — Raw (LUFS)** | {report.original_lufs:.2f} LUFS | {report.render_lufs:.2f} LUFS | {report.lufs_delta_lu:+.2f} LU |",
+        f"| **Integrated Loudness — Matched A/B (LUFS)** | {report.matched_original_lufs:.2f} LUFS ({report.original_match_trim_db:+.2f} dB) | {report.matched_render_lufs:.2f} LUFS ({report.render_match_trim_db:+.2f} dB) | {report.matched_lufs_delta_lu:+.2f} LU |",
+        f"| **True Peak — Raw (8× Kaiser dBTP)** | {report.original_true_peak_dbtp:.2f} dBTP | {report.render_true_peak_dbtp:.2f} dBTP | {report.render_true_peak_dbtp - report.original_true_peak_dbtp:+.2f} dB |",
+        f"| **True Peak — Matched Orig (8× dBTP)** | {report.matched_original_true_peak_dbtp:.2f} dBTP | {report.render_true_peak_dbtp:.2f} dBTP | {report.render_true_peak_dbtp - report.matched_original_true_peak_dbtp:+.2f} dB |",
         f"| **Mono Fold-Down Loss (dB)** | {report.mono_fold_down.original_loss_db:.2f} dB | {report.mono_fold_down.render_loss_db:.2f} dB | {report.mono_fold_down.diff_db:+.2f} dB |",
         f"| **IACC (±1 ms peak)** | {report.original_iacc:.4f} | {report.render_iacc:.4f} | {report.iacc_delta:+.4f} |",
         f"| **Stem Reconstruction SNR** | — | {snr_str} | — |",
