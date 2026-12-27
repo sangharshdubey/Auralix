@@ -75,7 +75,7 @@ class AiConfig:
     silence_rms_threshold: float = 0.004
     silence_rel_threshold: float = 0.015
     tagger_enabled: bool = True
-    tagger_confidence_threshold: float = 0.18
+    tagger_confidence_threshold: float = 0.25
 
 
 @dataclass(frozen=True)

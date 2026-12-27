@@ -52,7 +52,7 @@ ai:
   silence_rms_threshold: 0.004
   silence_rel_threshold: 0.015
   tagger_enabled: true
-  tagger_confidence_threshold: 0.18
+  tagger_confidence_threshold: 0.25
 
 api:
   host: "127.0.0.1"

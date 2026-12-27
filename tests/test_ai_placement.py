@@ -9,7 +9,7 @@ import pytest
 import soundfile as sf
 
 from auralix.ai.analyzer import analyze_stem, analyze_stems
-from auralix.ai.labeler import map_audioset_label
+from auralix.ai.labeler import label_audio_object, map_audioset_label
 from auralix.ai.placement import generate_initial_scene, place_stems
 from auralix.ai.separator import (
     STAGE1_STEM_NAMES,
@@ -333,6 +333,94 @@ def test_cache_key_and_metadata_include_all_parity_settings(tmp_path: Path) -> N
     )
     assert res2.cached is False
     assert res2.cache_key != res.cache_key
+
+
+def test_panns_threshold_025_and_demucs_stems_keep_basic_type(tmp_path: Path) -> None:
+    from auralix.config import load_config
+
+    cfg = load_config()
+    assert cfg.ai.tagger_confidence_threshold == pytest.approx(0.25)
+
+    # 0.228 is below the 0.25 default -> must fall back to the descriptive acoustic name
+    weak = map_audioset_label(
+        "Speech",
+        0.228,
+        fallback_label="High percussion layer",
+        fallback_role="percussion",
+    )
+    assert weak.used_fallback is True
+    assert weak.friendly_label == "High percussion layer"
+    assert weak.role == "percussion"
+
+    # 0.284 is at/above the 0.25 default -> must pass and use the mapped label
+    strong = map_audioset_label(
+        "Bass guitar",
+        0.284,
+        fallback_label="Bass",
+        fallback_role="bass",
+    )
+    assert strong.used_fallback is False
+    assert strong.friendly_label == "Bass guitar"
+    assert strong.role == "bass"
+
+    # All 5 Demucs Stage 1 stems MUST keep their basic type on low score or mismatched bleed
+    dummy = np.zeros((44100, 2), dtype=np.float32)
+    stage1 = [
+        ("Vocals", "vocals"),
+        ("Drums", "drums"),
+        ("Bass", "bass"),
+        ("Guitar", "guitar"),
+        ("Piano", "piano"),
+    ]
+    for fb_label, fb_role in stage1:
+        pred_low = label_audio_object(
+            dummy,
+            44100,
+            fallback_label=fb_label,
+            fallback_role=fb_role,
+            tagger_fn=lambda _a, _sr: [("Speech", 0.228)],
+            prefer_stem_role=True,
+        )
+        assert pred_low.friendly_label == fb_label
+        assert pred_low.role == fb_role
+        assert pred_low.used_fallback is True
+
+        # Even high-confidence bleed from a different role must not override a Demucs stem
+        pred_bleed = label_audio_object(
+            dummy,
+            44100,
+            fallback_label=fb_label,
+            fallback_role=fb_role,
+            tagger_fn=lambda _a, _sr: [("Synthesizer" if fb_role != "synth" else "Speech", 0.90)],
+            prefer_stem_role=True,
+        )
+        assert pred_bleed.friendly_label == fb_label
+        assert pred_bleed.role == fb_role
+        assert pred_bleed.used_fallback is True
+
+    # Old cache saved with threshold=0.18 MUST miss cache so stale labels are refreshed
+    import json
+
+    sr = 44100
+    t = np.arange(int(sr * 1.2), dtype=np.float32) / sr
+    stereo = np.stack([0.2 * np.sin(2 * np.pi * 440 * t), 0.2 * np.sin(2 * np.pi * 550 * t)], axis=1)
+    wav = tmp_path / "refresh.wav"
+    sf.write(str(wav), stereo, sr, subtype="FLOAT")
+
+    cache_root = tmp_path / "cache"
+    res1 = separate_song(
+        wav, cache_root=cache_root, preview=True, backend_fn=_fake_stage1_backend, tagger_fn=_fake_tagger
+    )
+    meta_path = res1.cache_dir / "metadata.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta["tagger_confidence_threshold"] == pytest.approx(0.25)
+
+    meta["tagger_confidence_threshold"] = 0.18
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    res2 = separate_song(
+        wav, cache_root=cache_root, preview=True, backend_fn=_fake_stage1_backend, tagger_fn=_fake_tagger
+    )
+    assert res2.cached is False
 
 
 def test_lr_balance_nudges_azimuth() -> None:

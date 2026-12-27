@@ -678,7 +678,12 @@ def _cache_key(
     )
 
 
-def _load_cached_result(cache_dir: Path, key: str) -> SeparationResult | None:
+def _load_cached_result(
+    cache_dir: Path,
+    key: str,
+    *,
+    expected_tagger_threshold: float | None = None,
+) -> SeparationResult | None:
     meta_path = cache_dir / "metadata.json"
     if not meta_path.is_file():
         return None
@@ -686,6 +691,10 @@ def _load_cached_result(cache_dir: Path, key: str) -> SeparationResult | None:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         for required_field in ("segment_seconds", "overlap", "shifts", "residual_groups"):
             if required_field not in meta:
+                return None
+        if expected_tagger_threshold is not None:
+            cached_thresh = meta.get("tagger_confidence_threshold")
+            if cached_thresh is None or abs(float(cached_thresh) - float(expected_tagger_threshold)) > 1e-6:
                 return None
         obj_meta = meta.get("object_metadata", {})
         if not obj_meta:
@@ -781,7 +790,11 @@ def separate_song(
     cache_dir = target_cache_root / key
 
     if not force:
-        cached = _load_cached_result(cache_dir, key)
+        cached = _load_cached_result(
+            cache_dir,
+            key,
+            expected_tagger_threshold=cfg.ai.tagger_confidence_threshold,
+        )
         if cached is not None:
             _emit(progress_cb, 100.0, "Loaded separated audio objects from cache.")
             return cached
@@ -899,6 +912,7 @@ def separate_song(
         "overlap": eff_overlap,
         "shifts": eff_shifts,
         "residual_groups": eff_residual_groups,
+        "tagger_confidence_threshold": float(cfg.ai.tagger_confidence_threshold),
         "device_used": device_used,
         "elapsed_s": round(elapsed_s, 3),
         "stage1_elapsed_s": round(stage1_elapsed_s, 3),

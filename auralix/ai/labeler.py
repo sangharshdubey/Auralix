@@ -155,7 +155,7 @@ def map_audioset_label(
     *,
     fallback_label: str = "Mid synth layer",
     fallback_role: str = "synth",
-    threshold: float = 0.18,
+    threshold: float = 0.25,
 ) -> LabelPrediction:
     """Map an AudioSet raw label and probability to a friendly name with safe fallback."""
     cleaned = (raw_label or "").strip()
@@ -297,7 +297,7 @@ def label_audio_object(
     *,
     fallback_label: str,
     fallback_role: str,
-    threshold: float = 0.18,
+    threshold: float = 0.25,
     enabled: bool = True,
     tagger_fn: TaggerFn | None = None,
     prefer_stem_role: bool = False,
