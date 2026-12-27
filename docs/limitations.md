@@ -24,6 +24,11 @@ This document records the honest technical limitations of Auralix so they can be
 
 ## 5. Processing Time, Battery Mode & Latency Limits
 - Offline Demucs separation is not instantaneous; long songs take noticeable processing time (a 30-second preview mode is provided for quick iteration).
-- When unplugged on **battery** (or when no CUDA GPU is available), Auralix automatically switches to a **low-load CPU profile** (capped thread count, smaller `segment=4s`, `overlap=0.05`, `shifts=0`, and `2` residual groups) to keep laptop heat, fan noise, and battery drain low — CPU separation is therefore slower than plugged-in CUDA `fp16` mode.
+- When unplugged on **battery** (or when no CUDA GPU is available), Auralix automatically switches to **CPU mode with capped thread count** to keep laptop heat, fan noise, and battery drain low. Separation settings (`segment_seconds`, `overlap`, `shifts`, and `residual_groups`) remain **identical** to CUDA mode so outputs stay consistent across devices; only `device`, `fp16`, and CPU thread count change. CPU separation is therefore slower than plugged-in CUDA `fp16` mode.
 - Webcam head tracking runs at camera frame rate (typically 30 fps), introducing a small motion-to-sound latency combined with One Euro filter smoothing.
 - On mobile devices, browser gyroscope access (`DeviceOrientationEvent`) requires **HTTPS** (or `localhost`), so plain LAN `http://` connections may be blocked by mobile browsers.
+
+## 6. Cloud Mode (Kaggle) Verification Status (Phase 1)
+- **Kaggle CPU parity is verified end to end.** On a 30-second preview of `Ashke.mp3` with matched settings (`htdemucs_6s`, `segment_seconds=5`, `overlap=0.10`, `shifts=0`, `residual_groups=3`), all 7 stems downloaded with passing SHA-256 checksums (`result_manifest.json`, `reconstruction_snr_db=147.59 dB`) and matched local CPU `fp32` at **`80.91–127.66 dB` SNR** (`MaxDiff ≤ 0.000005`, `ΔRMS 0.00 dB`) despite Kaggle running `torch 2.11.0+cpu` vs. local `torch 2.6.0`. Matched comparison against local CUDA `fp16` showed only expected `fp32` vs. `fp16` precision differences (`bass 64.23 dB`, `drums 57.45 dB`, `vocals 58.41 dB` SNR; `-70 dBFS` `ambience` floor at `11.33 dB` SNR).
+- **Kaggle T4 GPU execution is currently untested.** The initial T4 GPU kernel (`sangharshdubey/auralix-split-fa392b1aa5057d0c`) remained queued past timeout and was stopped manually, so only Kaggle **CPU** execution is verified end to end until a live T4 GPU run completes when Kaggle's GPU queue allows.
+- **Cloud Mode Phase 2 (Cloud Export) has not been started.**
