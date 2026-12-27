@@ -23,6 +23,7 @@ import json
 import math
 import time
 from dataclasses import asdict, dataclass
+from math import gcd
 from pathlib import Path
 from typing import Mapping
 
@@ -261,6 +262,13 @@ def format_qa_markdown(report: QaReport) -> str:
     return "\n".join(lines)
 
 
+def _resample_to_sr(audio: np.ndarray, src_sr: int, dst_sr: int) -> np.ndarray:
+    if int(src_sr) == int(dst_sr):
+        return audio
+    factor = gcd(int(src_sr), int(dst_sr))
+    return resample_poly(audio, int(dst_sr) // factor, int(src_sr) // factor, axis=0)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Generate a simple objective Auralix QA report.")
     parser.add_argument("audio", type=Path, help="Original input audio file.")
@@ -271,17 +279,26 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     cfg = load_config()
-    orig, sr = sf.read(str(args.audio), dtype="float64", always_2d=True)
+    orig_raw, orig_sr = sf.read(str(args.audio), dtype="float64", always_2d=True)
     scene = AuralixScene.model_validate_json(args.scene.read_text(encoding="utf-8"))
 
     sources: dict[str, np.ndarray] = {}
+    target_sr = int(orig_sr)
     if args.stems_dir is not None and args.stems_dir.is_dir():
+        raw_stems: list[tuple[str, np.ndarray, int]] = []
         for obj in scene.active_objects():
             wav = args.stems_dir / f"{obj.id}.wav"
             if wav.is_file():
-                s_data, _ = sf.read(str(wav), dtype="float64", always_2d=True)
-                sources[obj.id] = s_data
-    else:
+                s_data, s_sr = sf.read(str(wav), dtype="float64", always_2d=True)
+                raw_stems.append((obj.id, s_data, int(s_sr)))
+        if raw_stems:
+            target_sr = raw_stems[0][2]
+            for obj_id, s_data, s_sr in raw_stems:
+                sources[obj_id] = _resample_to_sr(s_data, s_sr, target_sr)
+
+    orig = _resample_to_sr(orig_raw, int(orig_sr), target_sr)
+    sr = target_sr
+    if not sources:
         for obj in scene.active_objects():
             sources[obj.id] = orig
 

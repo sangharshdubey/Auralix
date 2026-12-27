@@ -80,3 +80,43 @@ def test_build_qa_report_and_markdown_has_mono_diff_and_limits() -> None:
     assert "True Peak" in md
     assert "Reconstruction SNR" in md
     assert "Processing Time / RTF" in md
+
+
+def test_qa_cli_resamples_48khz_original_to_stem_rate(tmp_path) -> None:
+    """QA CLI resamples a 48 kHz original to 44.1 kHz stems instead of failing or mismatching lengths."""
+    import json
+    from math import gcd
+
+    import soundfile as sf
+    from scipy.signal import resample_poly
+
+    from auralix.engine.scene import AudioObject, AuralixScene, OutputTuningConfig, RoomConfig
+    from auralix.qa import main as qa_main
+
+    t48 = np.arange(int(48000 * 1.2), dtype=np.float64) / 48000.0
+    orig48 = np.stack([0.2 * np.sin(2 * np.pi * 440 * t48), 0.2 * np.sin(2 * np.pi * 550 * t48)], axis=1)
+    audio_path = tmp_path / "orig48.wav"
+    sf.write(str(audio_path), orig48, 48000, subtype="FLOAT")
+
+    g = gcd(48000, 44100)
+    orig44 = resample_poly(orig48, 44100 // g, 48000 // g, axis=0)
+    stems_dir = tmp_path / "stems"
+    stems_dir.mkdir()
+    sf.write(str(stems_dir / "lead.wav"), orig44, 44100, subtype="FLOAT")
+
+    scene = AuralixScene(
+        name="QA 48k",
+        sample_rate=44100,
+        spatial_amount=0.0,
+        room=RoomConfig(enabled=False),
+        output_tuning=OutputTuningConfig(preset="speakers", eq_bypass=True, include_eq_in_export=False),
+        objects=[AudioObject(id="lead", name="Lead", position={"x": 0.0, "y": 0.0, "z": -1.0})],
+    )
+    scene_path = tmp_path / "scene.json"
+    scene_path.write_text(scene.model_dump_json(), encoding="utf-8")
+    json_out = tmp_path / "report.json"
+
+    qa_main([str(audio_path), "--scene", str(scene_path), "--stems-dir", str(stems_dir), "--json-out", str(json_out)])
+    data = json.loads(json_out.read_text(encoding="utf-8"))
+    assert data["sample_rate"] == 44100
+    assert data["reconstruction_snr_db"] > 100.0

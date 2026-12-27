@@ -7,6 +7,7 @@ import json
 import threading
 import time
 from datetime import datetime, timezone
+from math import gcd
 from pathlib import Path
 from typing import Any, Literal
 
@@ -14,6 +15,7 @@ import soundfile as sf
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, ValidationError
+from scipy.signal import resample_poly
 
 from auralix.ai.modes import apply_mode_profile, detect_content_mode
 from auralix.ai.placement import generate_initial_scene
@@ -788,16 +790,19 @@ def start_render(
             else:
                 report(10.0, "Preparing Speakers stereo-pan render (no HRTF)...")
 
-            # Load original stereo audio for spatial_amount blend + post-EQ LUFS matching
+            # Load original stereo audio for spatial_amount blend + post-EQ LUFS matching.
+            # Resample to target_sr when needed (e.g. 48 kHz source vs 44.1 kHz Demucs stems);
+            # never drop reference_stereo silently.
             reference_stereo = None
             orig_path = Path(song.audio_path)
             if orig_path.is_file():
-                try:
-                    ref_data, ref_sr = sf.read(str(orig_path), dtype="float64", always_2d=True)
-                    if int(ref_sr) == target_sr:
-                        reference_stereo = ref_data[: max(len(v) for v in sources.values())]
-                except Exception:
-                    reference_stereo = None
+                ref_data, ref_sr = sf.read(str(orig_path), dtype="float64", always_2d=True)
+                if int(ref_sr) != target_sr:
+                    factor = gcd(int(ref_sr), int(target_sr))
+                    ref_data = resample_poly(
+                        ref_data, int(target_sr) // factor, int(ref_sr) // factor, axis=0
+                    )
+                reference_stereo = ref_data[: max(len(v) for v in sources.values())]
 
             path_msg = (
                 "Speakers stereo pan (no HRTF)"

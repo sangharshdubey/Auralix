@@ -283,3 +283,46 @@ def test_eval_results_csv_persistence_and_summary(tmp_path: Path) -> None:
     assert csv_resp.status_code == 200
     assert "listener_id" in csv_resp.text
     assert "L01" in csv_resp.text
+
+
+def test_render_resamples_48khz_reference_instead_of_dropping(tmp_path: Path) -> None:
+    """A 48 kHz uploaded song rendered against 44.1 kHz stems must resample reference_stereo."""
+    client = _build_client(tmp_path)
+    wav_48k = _make_wav_bytes(duration_s=1.5, sr=48000)
+    up = client.post("/api/songs/upload", files={"file": ("track48k.wav", wav_48k, "audio/wav")})
+    assert up.status_code == 201
+    song_id = up.json()["song_id"]
+
+    sep = client.post(f"/api/songs/{song_id}/separate?preview=true")
+    assert sep.status_code == 202
+    assert _wait_for_job(client, sep.json()["job_id"])["status"] == "done"
+
+    scene = client.get(f"/api/songs/{song_id}/scene").json()
+    scene["spatial_amount"] = 0.0
+    scene["output_tuning"]["preset"] = "speakers"
+    scene["output_tuning"]["eq_bypass"] = True
+    scene["room"]["enabled"] = False
+    scene["detail"]["enabled"] = False
+    assert client.put(f"/api/songs/{song_id}/scene", json=scene).status_code == 200
+
+    ren = client.post(f"/api/songs/{song_id}/render?include_eq=false")
+    assert ren.status_code == 202
+    ren_job = _wait_for_job(client, ren.json()["job_id"])
+    assert ren_job["status"] == "done", ren_job
+    dl = client.get(ren_job["result"]["download_url"])
+    assert dl.status_code == 200
+    rendered, out_sr = sf.read(io.BytesIO(dl.content), dtype="float64", always_2d=True)
+    assert out_sr == 44100
+
+    from math import gcd
+    from scipy.signal import resample_poly
+
+    orig_48k, _ = sf.read(io.BytesIO(wav_48k), dtype="float64", always_2d=True)
+    g = gcd(48000, 44100)
+    orig_44k = resample_poly(orig_48k, 44100 // g, 48000 // g, axis=0)
+    n = min(len(orig_44k), len(rendered))
+    corr = float(
+        np.sum(orig_44k[:n] * rendered[:n])
+        / (np.linalg.norm(orig_44k[:n]) * np.linalg.norm(rendered[:n]) + 1e-12)
+    )
+    assert corr > 0.999, f"Expected resampled reference blend (corr > 0.999), got {corr:.4f}"
