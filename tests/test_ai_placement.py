@@ -14,6 +14,7 @@ from auralix.ai.placement import generate_initial_scene, place_stems
 from auralix.ai.separator import (
     STAGE1_STEM_NAMES,
     AudioValidationError,
+    _cache_key,
     compute_reconstruction_snr_db,
     load_audio_for_separation,
     separate_song,
@@ -263,6 +264,75 @@ def test_placement_anchors_and_guitar_side_alternation() -> None:
     assert a.size > 0.9
     # Confidence persisted
     assert g1.confidence == pytest.approx(0.72)
+
+
+def test_cache_key_and_metadata_include_all_parity_settings(tmp_path: Path) -> None:
+    base = _cache_key(
+        "abcdef01234567890000", "htdemucs_6s", True, 30,
+        segment_seconds=5, overlap=0.1, shifts=0, residual_groups=3,
+    )
+    diff_seg = _cache_key(
+        "abcdef01234567890000", "htdemucs_6s", True, 30,
+        segment_seconds=4, overlap=0.1, shifts=0, residual_groups=3,
+    )
+    diff_ov = _cache_key(
+        "abcdef01234567890000", "htdemucs_6s", True, 30,
+        segment_seconds=5, overlap=0.25, shifts=0, residual_groups=3,
+    )
+    diff_sh = _cache_key(
+        "abcdef01234567890000", "htdemucs_6s", True, 30,
+        segment_seconds=5, overlap=0.1, shifts=1, residual_groups=3,
+    )
+    diff_rg = _cache_key(
+        "abcdef01234567890000", "htdemucs_6s", True, 30,
+        segment_seconds=5, overlap=0.1, shifts=0, residual_groups=2,
+    )
+    assert len({base, diff_seg, diff_ov, diff_sh, diff_rg}) == 5
+
+    sr = 44100
+    t = np.arange(int(sr * 1.2), dtype=np.float32) / sr
+    stereo = np.stack([0.2 * np.sin(2 * np.pi * 440 * t), 0.2 * np.sin(2 * np.pi * 550 * t)], axis=1)
+    wav = tmp_path / "parity.wav"
+    sf.write(str(wav), stereo, sr, subtype="FLOAT")
+
+    res = separate_song(
+        wav,
+        cache_root=tmp_path / "cache",
+        preview=True,
+        segment_seconds=4,
+        overlap=0.05,
+        shifts=1,
+        residual_groups=2,
+        backend_fn=_fake_stage1_backend,
+        tagger_fn=_fake_tagger,
+    )
+    assert res.segment_seconds == 4
+    assert res.overlap == pytest.approx(0.05)
+    assert res.shifts == 1
+    assert res.residual_groups == 2
+    assert res.cached is False
+
+    import json
+    meta = json.loads((res.cache_dir / "metadata.json").read_text(encoding="utf-8"))
+    assert meta["segment_seconds"] == 4
+    assert meta["overlap"] == pytest.approx(0.05)
+    assert meta["shifts"] == 1
+    assert meta["residual_groups"] == 2
+
+    # Different overlap MUST miss cache and produce a new cache_key
+    res2 = separate_song(
+        wav,
+        cache_root=tmp_path / "cache",
+        preview=True,
+        segment_seconds=4,
+        overlap=0.25,
+        shifts=1,
+        residual_groups=2,
+        backend_fn=_fake_stage1_backend,
+        tagger_fn=_fake_tagger,
+    )
+    assert res2.cached is False
+    assert res2.cache_key != res.cache_key
 
 
 def test_lr_balance_nudges_azimuth() -> None:

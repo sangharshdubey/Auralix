@@ -136,6 +136,9 @@ class CloudJobManager:
         preview_seconds: int,
         model_name: str,
         segment_seconds: int,
+        overlap: float = 0.1,
+        shifts: int = 0,
+        residual_groups: int = 3,
         cache_dest_root: Path,
         stage_cb: CloudStageCallback,
         cancel_event: threading.Event,
@@ -161,6 +164,9 @@ class CloudJobManager:
             preview=preview,
             model_name=model_name,
             segment_seconds=segment_seconds,
+            overlap=overlap,
+            shifts=shifts,
+            residual_groups=residual_groups,
             engine_version=engine_manifest.engine_version,
         )
 
@@ -223,7 +229,10 @@ class CloudJobManager:
             "preview": preview,
             "preview_seconds": preview_seconds,
             "model_name": model_name,
-            "segment_seconds": segment_seconds,
+            "segment_seconds": int(segment_seconds),
+            "overlap": float(overlap),
+            "shifts": int(shifts),
+            "residual_groups": int(residual_groups),
             "engine_version": engine_manifest.engine_version,
         }
         stage_job_dataset(
@@ -367,6 +376,10 @@ class CloudJobManager:
             "sample_rate": int(verified.get("sample_rate", 44100)),
             "duration_s": float(verified.get("duration_s", 0.0)),
             "device_used": str(verified.get("device_used", "kaggle-gpu")),
+            "segment_seconds": int(verified.get("segment_seconds", segment_seconds)),
+            "overlap": float(verified.get("overlap", overlap)),
+            "shifts": int(verified.get("shifts", shifts)),
+            "residual_groups": int(verified.get("residual_groups", residual_groups)),
             "reconstruction_snr_db": float(verified.get("reconstruction_snr_db", 0.0)),
             "runtime_versions": verified.get("runtime_versions", {}),
             "completed_at": time.time(),

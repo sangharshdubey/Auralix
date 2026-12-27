@@ -99,6 +99,9 @@ class SeparationResult:
     was_mono: bool
     model_name: str
     segment_seconds: int
+    overlap: float
+    shifts: int
+    residual_groups: int
     device_used: str
     elapsed_s: float
     stage1_elapsed_s: float
@@ -451,7 +454,11 @@ def _default_stage1_backend(
     overlap: float = 0.1,
     profile: ComputeProfile | None = None,
 ) -> tuple[dict[str, np.ndarray], str]:
-    """Run Stage 1 Demucs using power-aware GPU fp16 or low-load CPU fallback."""
+    """Run Stage 1 Demucs using power-aware GPU fp16 or CPU with IDENTICAL separation settings.
+
+    Never silently alters segment_seconds, overlap, shifts, or residual_groups.
+    If CUDA runs out of memory, raises a clear SeparationError naming the active settings.
+    """
     eff_profile = profile or resolve_compute_profile(
         requested_device,
         default_segment_seconds=segment_seconds,
@@ -481,30 +488,49 @@ def _default_stage1_backend(
                     torch.cuda.empty_cache()
             except Exception:
                 pass
-            _emit(progress_cb, 14.0, f"Stage 1/3: CUDA failed ({exc}); falling back to low-load CPU...")
+            is_oom = "out of memory" in str(exc).lower() or exc.__class__.__name__ == "OutOfMemoryError"
+            if is_oom:
+                raise SeparationError(
+                    "CUDA ran out of memory during Stage 1 Demucs separation with "
+                    f"segment_seconds={eff_profile.segment_seconds}, overlap={eff_profile.overlap}, "
+                    f"shifts={eff_profile.shifts}, residual_groups={eff_profile.residual_groups}. "
+                    "Settings were NOT changed silently. Lower segment_seconds/overlap explicitly "
+                    "or re-run on CPU."
+                ) from exc
+            _emit(
+                progress_cb,
+                14.0,
+                f"Stage 1/3: CUDA failed ({exc}); falling back to CPU with identical settings "
+                f"(seg={eff_profile.segment_seconds}s, overlap={eff_profile.overlap}, shifts={eff_profile.shifts})...",
+            )
 
-    # Low-load CPU execution: cap PyTorch threads & use smaller overlap/segment for cooler thermals
+    # CPU execution: cap PyTorch threads, but keep segment/overlap/shifts identical to CUDA
     apply_cpu_thread_limits(eff_profile.cpu_threads)
     _emit(
         progress_cb,
         14.0,
-        f"Stage 1/3: {eff_profile.reason} ({eff_profile.cpu_threads} threads, seg={eff_profile.segment_seconds}s)...",
+        f"Stage 1/3: {eff_profile.reason} ({eff_profile.cpu_threads} threads, "
+        f"seg={eff_profile.segment_seconds}s, overlap={eff_profile.overlap}, shifts={eff_profile.shifts})...",
     )
     try:
         stems = _run_demucs_6s_on_device(
             stereo_audio,
             sample_rate,
             model_name,
-            min(4, eff_profile.segment_seconds),
+            eff_profile.segment_seconds,
             "cpu",
             False,  # fp32 on CPU
-            0,
-            min(0.05, eff_profile.overlap),
+            eff_profile.shifts,
+            eff_profile.overlap,
             progress_cb,
         )
         return stems, "cpu"
     except Exception as exc:
-        raise SeparationError(f"Stage 1 Demucs separation failed on CPU: {exc}") from exc
+        raise SeparationError(
+            "Stage 1 Demucs separation failed on CPU with "
+            f"segment_seconds={eff_profile.segment_seconds}, overlap={eff_profile.overlap}, "
+            f"shifts={eff_profile.shifts}, residual_groups={eff_profile.residual_groups}: {exc}"
+        ) from exc
 
 
 def _cleanup_and_label_objects(
@@ -633,9 +659,23 @@ def _cleanup_and_label_objects(
     return final_arrays, final_meta
 
 
-def _cache_key(sha256: str, model_name: str, preview: bool, preview_seconds: int) -> str:
+def _cache_key(
+    sha256: str,
+    model_name: str,
+    preview: bool,
+    preview_seconds: int,
+    *,
+    segment_seconds: int,
+    overlap: float,
+    shifts: int,
+    residual_groups: int,
+) -> str:
     mode = f"p{int(preview_seconds)}s" if preview else "full"
-    return f"{sha256[:16]}_{model_name}_{mode}_v2"
+    ov_tag = f"{float(overlap):.4f}".rstrip("0").rstrip(".") or "0"
+    return (
+        f"{sha256[:16]}_{model_name}_{mode}"
+        f"_s{int(segment_seconds)}_ov{ov_tag}_sh{int(shifts)}_rg{int(residual_groups)}_v3"
+    )
 
 
 def _load_cached_result(cache_dir: Path, key: str) -> SeparationResult | None:
@@ -644,6 +684,9 @@ def _load_cached_result(cache_dir: Path, key: str) -> SeparationResult | None:
         return None
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        for required_field in ("segment_seconds", "overlap", "shifts", "residual_groups"):
+            if required_field not in meta:
+                return None
         obj_meta = meta.get("object_metadata", {})
         if not obj_meta:
             return None
@@ -669,6 +712,9 @@ def _load_cached_result(cache_dir: Path, key: str) -> SeparationResult | None:
             was_mono=bool(meta["was_mono"]),
             model_name=str(meta["model_name"]),
             segment_seconds=int(meta["segment_seconds"]),
+            overlap=float(meta["overlap"]),
+            shifts=int(meta["shifts"]),
+            residual_groups=int(meta["residual_groups"]),
             device_used=str(meta["device_used"]),
             elapsed_s=float(meta["elapsed_s"]),
             stage1_elapsed_s=float(meta.get("stage1_elapsed_s", meta["elapsed_s"])),
@@ -688,6 +734,9 @@ def separate_song(
     preview_seconds: int | None = None,
     model_name: str | None = None,
     segment_seconds: int | None = None,
+    overlap: float | None = None,
+    shifts: int | None = None,
+    residual_groups: int | None = None,
     device: str | None = None,
     force: bool = False,
     progress_cb: ProgressCallback | None = None,
@@ -701,6 +750,11 @@ def separate_song(
     eff_model = model_name or cfg.ai.model_name
     eff_preview_s = int(preview_seconds if preview_seconds is not None else cfg.ai.preview_seconds)
     eff_segment = int(segment_seconds if segment_seconds is not None else cfg.ai.segment_seconds)
+    eff_overlap = float(overlap if overlap is not None else cfg.ai.overlap)
+    eff_shifts = int(shifts if shifts is not None else cfg.ai.shifts)
+    eff_residual_groups = int(
+        residual_groups if residual_groups is not None else cfg.ai.residual_groups
+    )
     eff_device = device or cfg.ai.device
 
     if not path.is_file():
@@ -714,7 +768,16 @@ def separate_song(
 
     _emit(progress_cb, 2.0, "Checking disk cache...")
     sha256 = compute_file_sha256(path)
-    key = _cache_key(sha256, eff_model, preview, eff_preview_s)
+    key = _cache_key(
+        sha256,
+        eff_model,
+        preview,
+        eff_preview_s,
+        segment_seconds=eff_segment,
+        overlap=eff_overlap,
+        shifts=eff_shifts,
+        residual_groups=eff_residual_groups,
+    )
     cache_dir = target_cache_root / key
 
     if not force:
@@ -735,16 +798,18 @@ def separate_song(
 
     t_total = time.perf_counter()
 
-    # Resolve AC/battery power state & optimal low-load CPU vs CUDA fp16 profile
+    # Resolve AC/battery power state & device while keeping parity settings identical
     profile = resolve_compute_profile(
         eff_device,
         default_segment_seconds=eff_segment,
         default_fp16=cfg.ai.fp16,
-        default_shifts=cfg.ai.shifts,
-        default_overlap=cfg.ai.overlap,
-        default_residual_groups=cfg.ai.residual_groups,
+        default_shifts=eff_shifts,
+        default_overlap=eff_overlap,
+        default_residual_groups=eff_residual_groups,
     )
     eff_segment = profile.segment_seconds
+    eff_overlap = profile.overlap
+    eff_shifts = profile.shifts
     eff_residual_groups = profile.residual_groups
     if profile.device == "cpu":
         apply_cpu_thread_limits(profile.cpu_threads)
@@ -831,6 +896,9 @@ def separate_song(
         "was_mono": was_mono,
         "model_name": eff_model,
         "segment_seconds": eff_segment,
+        "overlap": eff_overlap,
+        "shifts": eff_shifts,
+        "residual_groups": eff_residual_groups,
         "device_used": device_used,
         "elapsed_s": round(elapsed_s, 3),
         "stage1_elapsed_s": round(stage1_elapsed_s, 3),
@@ -859,6 +927,9 @@ def separate_song(
         was_mono=was_mono,
         model_name=eff_model,
         segment_seconds=eff_segment,
+        overlap=eff_overlap,
+        shifts=eff_shifts,
+        residual_groups=eff_residual_groups,
         device_used=device_used,
         elapsed_s=elapsed_s,
         stage1_elapsed_s=stage1_elapsed_s,

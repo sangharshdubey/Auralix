@@ -126,6 +126,13 @@ def resolve_compute_profile(
 
     threads = recommended_cpu_threads(power)
 
+    # Keep quality/parity parameters identical across CUDA and CPU.
+    # Only device, fp16 precision, and CPU thread caps vary by power/hardware state.
+    seg = int(default_segment_seconds)
+    ov = float(default_overlap)
+    sh = int(default_shifts)
+    rg = int(default_residual_groups)
+
     # Prefer CPU whenever explicitly requested, when CUDA is missing, OR when unplugged on battery in auto mode
     if req == "cpu":
         return ComputeProfile(
@@ -134,12 +141,12 @@ def resolve_compute_profile(
             gpu_name=gpu_name,
             device="cpu",
             fp16=False,
-            segment_seconds=min(4, int(default_segment_seconds)),
-            overlap=0.05,
-            shifts=0,
+            segment_seconds=seg,
+            overlap=ov,
+            shifts=sh,
             cpu_threads=threads,
-            residual_groups=2,
-            reason="CPU explicitly selected (low-load tuned)",
+            residual_groups=rg,
+            reason="CPU explicitly selected (same separation settings, low-load threads)",
         )
 
     if req == "auto" and power == "battery":
@@ -149,12 +156,12 @@ def resolve_compute_profile(
             gpu_name=gpu_name,
             device="cpu",
             fp16=False,
-            segment_seconds=min(4, int(default_segment_seconds)),
-            overlap=0.05,
-            shifts=0,
+            segment_seconds=seg,
+            overlap=ov,
+            shifts=sh,
             cpu_threads=threads,
-            residual_groups=2,
-            reason="Laptop on battery — switched to low-load CPU mode",
+            residual_groups=rg,
+            reason="Laptop on battery — switched to CPU (same separation settings, low-load threads)",
         )
 
     if cuda_ok:
@@ -164,11 +171,11 @@ def resolve_compute_profile(
             gpu_name=gpu_name,
             device="cuda",
             fp16=bool(default_fp16),
-            segment_seconds=int(default_segment_seconds),
-            overlap=float(default_overlap),
-            shifts=int(default_shifts),
+            segment_seconds=seg,
+            overlap=ov,
+            shifts=sh,
             cpu_threads=threads,
-            residual_groups=int(default_residual_groups),
+            residual_groups=rg,
             reason=f"Plugged in with {gpu_name or 'CUDA GPU'} (fp16 low-heat mode)",
         )
 
@@ -178,12 +185,12 @@ def resolve_compute_profile(
         gpu_name=None,
         device="cpu",
         fp16=False,
-        segment_seconds=min(4, int(default_segment_seconds)),
-        overlap=0.05,
-        shifts=0,
+        segment_seconds=seg,
+        overlap=ov,
+        shifts=sh,
         cpu_threads=threads,
-        residual_groups=2,
-        reason="No CUDA GPU available — using low-load CPU mode",
+        residual_groups=rg,
+        reason="No CUDA GPU available — using CPU (same separation settings, low-load threads)",
     )
 
 

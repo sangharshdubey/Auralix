@@ -133,6 +133,9 @@ def compute_split_job_key(
     preview: bool,
     model_name: str,
     segment_seconds: int,
+    overlap: float = 0.1,
+    shifts: int = 0,
+    residual_groups: int = 3,
     engine_version: str,
 ) -> str:
     """Deterministic deduplication key for a cloud stem-separation job."""
@@ -142,6 +145,9 @@ def compute_split_job_key(
         "preview": bool(preview),
         "model_name": model_name,
         "segment_seconds": int(segment_seconds),
+        "overlap": round(float(overlap), 6),
+        "shifts": int(shifts),
+        "residual_groups": int(residual_groups),
         "engine_version": engine_version,
     }
     raw = json.dumps(payload, sort_keys=True).encode("utf-8")

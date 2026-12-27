@@ -21,6 +21,7 @@ from auralix.cloud.manager import CloudCancelled, CloudJobManager
 from auralix.cloud.packaging import (
     assert_safe_to_package,
     compute_engine_version,
+    compute_split_job_key,
     sha256_file,
     stage_engine_dataset,
     verify_result_manifest,
@@ -380,3 +381,62 @@ def test_api_cloud_fallback_and_cancel_never_triggers_fallback(tmp_path: Path) -
     assert final_st["status"] == "cancelled"
     assert final_st["fallback_local"] is False
     assert local_calls == 0
+
+
+def test_cloud_job_key_and_job_json_include_all_parity_settings(tmp_path: Path) -> None:
+    base = compute_split_job_key(
+        audio_sha256="abc", preview=True, model_name="htdemucs_6s",
+        segment_seconds=5, overlap=0.1, shifts=0, residual_groups=3, engine_version="v1",
+    )
+    k_seg = compute_split_job_key(
+        audio_sha256="abc", preview=True, model_name="htdemucs_6s",
+        segment_seconds=4, overlap=0.1, shifts=0, residual_groups=3, engine_version="v1",
+    )
+    k_ov = compute_split_job_key(
+        audio_sha256="abc", preview=True, model_name="htdemucs_6s",
+        segment_seconds=5, overlap=0.25, shifts=0, residual_groups=3, engine_version="v1",
+    )
+    k_sh = compute_split_job_key(
+        audio_sha256="abc", preview=True, model_name="htdemucs_6s",
+        segment_seconds=5, overlap=0.1, shifts=1, residual_groups=3, engine_version="v1",
+    )
+    k_rg = compute_split_job_key(
+        audio_sha256="abc", preview=True, model_name="htdemucs_6s",
+        segment_seconds=5, overlap=0.1, shifts=0, residual_groups=2, engine_version="v1",
+    )
+    assert len({base, k_seg, k_ov, k_sh, k_rg}) == 5
+
+    cfg = load_config()
+    fake = FakeKaggleClient()
+    mgr = CloudJobManager(
+        repo_root=cfg.repo_root,
+        hrtf_path=cfg.default_hrtf_path,
+        config=CloudConfig(staging_dir=tmp_path / "cloud", poll_interval_seconds=0.01),
+        client=fake,
+    )
+    audio = _make_wav(tmp_path / "s.wav")
+    mgr.run_cloud_separation(
+        job_id="jp",
+        audio_path=audio,
+        preview=True,
+        preview_seconds=30,
+        model_name="htdemucs_6s",
+        segment_seconds=5,
+        overlap=0.1,
+        shifts=0,
+        residual_groups=3,
+        cache_dest_root=tmp_path / "cache",
+        stage_cb=lambda *_: None,
+        cancel_event=threading.Event(),
+    )
+    job_slug = next(s for s in fake.uploaded_datasets if "auralix-job-" in s)
+    job_spec = json.loads((fake.uploaded_datasets[job_slug] / "job.json").read_text(encoding="utf-8"))
+    assert job_spec["segment_seconds"] == 5
+    assert job_spec["overlap"] == pytest.approx(0.1)
+    assert job_spec["shifts"] == 0
+    assert job_spec["residual_groups"] == 3
+
+    runner_src = build_runner_script_source()
+    for field in ("segment_seconds", "overlap", "shifts", "residual_groups"):
+        assert f'"{field}": res.{field}' in runner_src
+        assert f"{field}=" in runner_src
