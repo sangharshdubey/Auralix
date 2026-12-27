@@ -7,6 +7,7 @@ This document records the honest technical limitations of Auralix so they can be
 - **Offline rendering and WAV export** (CLI and Python backend) use the custom block-based FFT renderer convolved with the **MIT KEMAR** SOFA dataset (`mit_kemar_normal_pinna.sofa`).
 - Because the two paths use different HRTF filter sets (and slightly different distance/reverb processing), **live playback and offline export will sound slightly different** — particularly in vertical elevation cues, timbre, and subtle front/back localization.
 - The UI intentionally labels the active paths honestly (`Live: Browser HRTF / Export: MIT KEMAR`) rather than claiming both use KEMAR.
+- **Live playback does not yet play back `obj.keyframes`.** Interactive sphere dragging and `360° Auto-Orbit` move live in the browser, while **offline WAV export** (both HRTF `headphones`/`earbuds` and non-HRTF `speakers`) renders `obj.keyframes` using shortest-arc spherical interpolation (`dynamic_renderer.py`). Exact `180°` opposite moves follow the **front arc** (`0°`), and ADM XML export inserts an explicit front midpoint keyframe so third-party ADM renderers follow the same path.
 
 ## 2. Non-Personalized (Generic) HRTF
 - MIT KEMAR is measured on a standardized acoustic mannequin rather than an individual listener's head and pinnae (outer ears).

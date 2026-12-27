@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
@@ -139,3 +140,38 @@ def test_adm_xml_api_endpoint(tmp_path: Path) -> None:
     assert root.find(".//adm:audioProgramme", NS) is not None
     assert len(root.findall(".//adm:audioObject", NS)) >= 1
     assert len(root.findall(".//adm:audioBlockFormat", NS)) >= 1
+
+
+def test_adm_xml_inserts_front_midpoint_for_180_deg_move() -> None:
+    """Exact 180-deg left->right keyframes emit a front (0 deg) midpoint matching WAV export."""
+    scene = AuralixScene(
+        name="180 Arc ADM Test",
+        objects=[
+            AudioObject(
+                id="tone",
+                name="Tone",
+                position={"x": 0.0, "y": 0.0, "z": -1.0},
+                keyframes=[
+                    Keyframe(time_s=0.0, x=-1.0, y=0.0, z=0.0),
+                    Keyframe(time_s=2.0, x=1.0, y=0.0, z=0.0),
+                ],
+            )
+        ],
+    )
+    xml_text = scene_to_adm_xml(scene, duration_s=2.0)
+    root = ET.fromstring(xml_text)
+    blocks = root.findall(".//adm:audioChannelFormat/adm:audioBlockFormat", NS)
+    assert len(blocks) == 3
+
+    def _pos(block: ET.Element) -> dict[str, float]:
+        return {
+            p.attrib["coordinate"]: float(p.text or "0")
+            for p in block.findall("adm:position", NS)
+        }
+
+    p0, p_mid, p1 = _pos(blocks[0]), _pos(blocks[1]), _pos(blocks[2])
+    assert p0["azimuth"] == pytest.approx(90.0, abs=0.1)
+    assert p_mid["azimuth"] == pytest.approx(0.0, abs=0.1)
+    assert p_mid["distance"] == pytest.approx(1.0, abs=0.01)
+    assert p1["azimuth"] == pytest.approx(-90.0, abs=0.1)
+    assert blocks[1].attrib["rtime"] == "00:00:01.00000"

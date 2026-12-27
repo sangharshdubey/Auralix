@@ -12,7 +12,8 @@ import xml.etree.ElementTree as ET
 from xml.dom import minidom
 
 from auralix.engine.coords import cartesian_to_spherical
-from auralix.engine.scene import AuralixScene
+from auralix.engine.dynamic_renderer import interpolate_object_position_arc
+from auralix.engine.scene import AuralixScene, Keyframe
 
 
 def _fmt_timecode(seconds: float) -> str:
@@ -104,9 +105,25 @@ def scene_to_adm_xml(scene: AuralixScene, duration_s: float = 30.0) -> str:
             },
         )
 
-        # Write keyframed blocks when present, otherwise one static block
+        # Write keyframed blocks when present, otherwise one static block.
+        # For exact 180-deg opposite keyframes (e.g. left +90 -> right -90), insert
+        # an explicit front-hemisphere midpoint so ADM renderers match WAV export.
         if obj.keyframes:
-            kfs = sorted(obj.keyframes, key=lambda k: k.time_s)
+            raw_kfs = sorted(obj.keyframes, key=lambda k: k.time_s)
+            kfs: list[Keyframe] = []
+            for idx_k, kf in enumerate(raw_kfs):
+                kfs.append(kf)
+                if idx_k + 1 >= len(raw_kfs):
+                    continue
+                nxt = raw_kfs[idx_k + 1]
+                sa = cartesian_to_spherical(kf.x, kf.y, kf.z)
+                sb = cartesian_to_spherical(nxt.x, nxt.y, nxt.z)
+                delta = ((sb.azimuth_deg - sa.azimuth_deg + 180.0) % 360.0) - 180.0
+                if abs(abs(delta) - 180.0) < 1e-6:
+                    t_mid = 0.5 * (kf.time_s + nxt.time_s)
+                    pair_obj = obj.model_copy(update={"keyframes": [kf, nxt]})
+                    mx, my, mz = interpolate_object_position_arc(pair_obj, t_mid)
+                    kfs.append(Keyframe(time_s=t_mid, x=round(mx, 6), y=round(my, 6), z=round(mz, 6)))
             for b_idx, kf in enumerate(kfs, start=1):
                 end_t = kfs[b_idx].time_s if b_idx < len(kfs) else max(kf.time_s + 0.1, float(duration_s))
                 sph = cartesian_to_spherical(kf.x, kf.y, kf.z)

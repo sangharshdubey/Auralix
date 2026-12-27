@@ -13,6 +13,7 @@ Run:
 
 from __future__ import annotations
 
+import argparse
 import math
 from pathlib import Path
 
@@ -23,8 +24,8 @@ from auralix.config import load_config
 from auralix.engine.coords import cartesian_to_spherical, spherical_to_cartesian
 from auralix.engine.dynamics_auto import interpolate_object_position
 from auralix.engine.hrtf import load_hrtf
-from auralix.engine.output_tuning import render_scene_for_output
-from auralix.engine.renderer import RendererConfig
+from auralix.engine.output_tuning import render_scene_for_output, render_stereo_speaker_scene
+from auralix.engine.renderer import BinauralRenderer, RendererConfig
 from auralix.engine.scene import AudioObject, AuralixScene, Keyframe, OutputTuningConfig, RoomConfig
 
 SR = 44100
@@ -93,7 +94,7 @@ def _prove_head_pass_through() -> None:
     print(f"Minimum distance along straight 2-keyframe path: {min_dist:.6f} m\n")
 
 
-def _prove_static_export() -> None:
+def _prove_static_export(tag: str = "after", *, force_static_before: bool = False) -> None:
     cfg = load_config()
     hrtf = load_hrtf(
         cfg.default_hrtf_path,
@@ -144,25 +145,34 @@ def _prove_static_export() -> None:
         ("Late (Right)", 1.6, 2.0, 1.8),
     ]
 
-    for preset, filename in (("headphones", "hrtf_arc_before_fix.wav"), ("speakers", "speakers_arc_before_fix.wav")):
+    suffix = "before_fix" if tag == "before" else "after_fix"
+    for preset, prefix in (("headphones", "hrtf_arc"), ("speakers", "speakers_arc")):
+        filename = f"{prefix}_{suffix}.wav"
         scene = AuralixScene(
-            name=f"Front Arc Proof ({preset})",
+            name=f"Front Arc Proof ({preset}, {tag})",
             sample_rate=SR,
             spatial_amount=1.0,
             room=RoomConfig(enabled=False, wet_mix=0.0),
             output_tuning=OutputTuningConfig(preset=preset, eq_bypass=True, include_eq_in_export=False),
             objects=[tmp_obj],
         )
-        out = render_scene_for_output(
-            scene=scene,
-            sources={"tone": tone},
-            hrtf=hrtf if preset != "speakers" else None,
-            config=render_cfg,
-        )
+        if force_static_before:
+            # Reproduce pre-Commit-2 static export behavior for honest before/after WAVs
+            if preset == "speakers":
+                out = render_stereo_speaker_scene(scene, {"tone": tone}, render_cfg)
+            else:
+                out = BinauralRenderer(hrtf=hrtf, config=render_cfg).render_scene(scene, {"tone": tone})
+        else:
+            out = render_scene_for_output(
+                scene=scene,
+                sources={"tone": tone},
+                hrtf=hrtf if preset != "speakers" else None,
+                config=render_cfg,
+            )
         out_path = OUT_DIR / filename
         sf.write(str(out_path), np.clip(out, -0.99, 0.99), SR, subtype="PCM_16")
 
-        print(f"--- Preset: {preset} -> {out_path} ---")
+        print(f"--- Preset: {preset} ({tag}) -> {out_path} ---")
         print(f"{'Window':<14} {'Expected az':>12} {'Left dB':>9} {'Right dB':>9} {'L-R dB':>8}")
         diffs = []
         for label, t0, t1, t_mid in windows:
@@ -178,8 +188,19 @@ def _prove_static_export() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Prove static-export bug or verify dynamic fix.")
+    parser.add_argument(
+        "--mode",
+        choices=("before", "after", "both"),
+        default="both",
+        help="Write separate *_before_fix.wav and/or *_after_fix.wav clips.",
+    )
+    args = parser.parse_args()
     _prove_head_pass_through()
-    _prove_static_export()
+    if args.mode in ("before", "both"):
+        _prove_static_export(tag="before", force_static_before=True)
+    if args.mode in ("after", "both"):
+        _prove_static_export(tag="after", force_static_before=False)
 
 
 if __name__ == "__main__":
