@@ -324,7 +324,9 @@ def main(argv: list[str] | None = None) -> None:
         air_absorption_cutoff_far_hz=cfg.audio.air_absorption_cutoff_far_hz,
         air_absorption_max_distance_m=cfg.audio.air_absorption_max_distance_m,
         true_peak_limit_dbtp=cfg.audio.true_peak_limit_dbtp,
-        loudness_match=True,
+        headroom_lufs=cfg.audio.headroom_lufs,
+        normalize_output=True,
+        loudness_match=(scene.loudness_mode == "match"),
     )
 
     t0 = time.perf_counter()

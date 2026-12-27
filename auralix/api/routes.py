@@ -831,7 +831,7 @@ def start_render(
                 true_peak_limit_dbtp=cfg.audio.true_peak_limit_dbtp,
                 headroom_lufs=cfg.audio.headroom_lufs,
                 normalize_output=True,
-                loudness_match=reference_stereo is not None,
+                loudness_match=(scene.loudness_mode == "match") and (reference_stereo is not None),
             )
             mix = render_scene_for_output(
                 scene=scene,

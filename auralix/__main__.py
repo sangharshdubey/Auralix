@@ -192,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sources = _map_audio_to_objects(scene, audio, args.stems_dir, src_sr)
 
+    reference_stereo = audio if audio.ndim == 2 else np.stack([audio, audio], axis=1)
     renderer_cfg = RendererConfig(
         sample_rate=src_sr,
         block_size=args.block_size or cfg.audio.block_size,
@@ -209,8 +210,9 @@ def main(argv: list[str] | None = None) -> int:
         air_absorption_max_distance_m=cfg.audio.air_absorption_max_distance_m,
         target_peak=cfg.audio.target_peak,
         true_peak_limit_dbtp=cfg.audio.true_peak_limit_dbtp,
+        headroom_lufs=cfg.audio.headroom_lufs,
         normalize_output=True,
-        loudness_match=False,
+        loudness_match=(scene.loudness_mode == "match"),
     )
 
     t0 = time.perf_counter()
@@ -219,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         sources=sources,
         hrtf=hrtf,
         config=renderer_cfg,
+        reference_stereo=reference_stereo,
         include_eq=include_eq,
     )
     elapsed = time.perf_counter() - t0
