@@ -29,13 +29,20 @@ export function wsUrl(path: string): string {
 }
 
 async function readJson<T>(resp: Response): Promise<T> {
-  const data = await resp.json().catch(() => ({}));
+  const contentType = resp.headers?.get('content-type') ?? '';
+  const isJson = contentType.toLowerCase().includes('application/json');
+  const data = isJson ? await resp.json().catch(() => null) : null;
   if (!resp.ok) {
     const errMsg =
-      (data as { error?: string; detail?: string }).error ||
-      (data as { detail?: string }).detail ||
+      (data as { error?: string; detail?: string } | null)?.error ||
+      (data as { detail?: string } | null)?.detail ||
       `Request failed (${resp.status})`;
     throw new Error(errMsg);
+  }
+  if (!isJson || data === null) {
+    throw new Error(
+      'Backend API is not connected (received non-JSON response). Set VITE_API_BASE_URL to your deployed API relay URL.'
+    );
   }
   return data as T;
 }
@@ -47,7 +54,10 @@ export async function fetchHealth(): Promise<HealthInfo> {
 
 export async function fetchSongs(): Promise<SongSummary[]> {
   const resp = await fetch(apiUrl('/api/songs'));
-  const data = await readJson<{ songs: SongSummary[] }>(resp);
+  const data = await readJson<{ songs?: SongSummary[] }>(resp);
+  if (!Array.isArray(data.songs)) {
+    throw new Error('Backend API returned invalid songs payload.');
+  }
   return data.songs;
 }
 
@@ -74,12 +84,19 @@ export async function startSeparation(
 
 export async function fetchCloudStatus(): Promise<CloudStatus> {
   const resp = await fetch(apiUrl('/api/cloud/status'));
-  return readJson<CloudStatus>(resp);
+  const data = await readJson<CloudStatus>(resp);
+  if (!data || !data.auth || typeof data.auth.configured !== 'boolean') {
+    throw new Error('Backend API returned invalid cloud status payload.');
+  }
+  return data;
 }
 
 export async function fetchCloudDatasets(): Promise<CloudDatasetEntry[]> {
   const resp = await fetch(apiUrl('/api/cloud/datasets'));
-  const data = await readJson<{ datasets: CloudDatasetEntry[] }>(resp);
+  const data = await readJson<{ datasets?: CloudDatasetEntry[] }>(resp);
+  if (!Array.isArray(data.datasets)) {
+    throw new Error('Backend API returned invalid datasets payload.');
+  }
   return data.datasets;
 }
 

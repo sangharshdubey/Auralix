@@ -61,4 +61,21 @@ describe('Output Tuning Phase D — WebAudioSpatialEngine integration', () => {
       trimDb: 0,
     });
   });
+
+  it('rejects HTML SPA fallback responses cleanly instead of returning undefined arrays', async () => {
+    const { fetchSongs, fetchCloudDatasets, fetchCloudStatus } = await import('../api/client');
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    try {
+      await expect(fetchSongs()).rejects.toThrow(/non-JSON/i);
+      await expect(fetchCloudDatasets()).rejects.toThrow(/non-JSON/i);
+      await expect(fetchCloudStatus()).rejects.toThrow(/non-JSON/i);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });
