@@ -13,9 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import librosa
 import numpy as np
-from sklearn.decomposition import NMF
 
 N_FFT = 2048
 HOP_LENGTH = 512
@@ -75,6 +73,10 @@ def split_residual(
     if rms_total < 1e-6:
         return [ResidualObject("ambience", "Ambience", "ambience", stereo)]
 
+    # Lazy imports keep the slim API relay (Dockerfile.relay) importable
+    # without installing librosa or scikit-learn when running in Cloud Mode.
+    import librosa
+
     # Complex STFT per channel (preserving exact stereo phase & timing)
     stft_l = librosa.stft(stereo[:, 0], n_fft=N_FFT, hop_length=HOP_LENGTH)
     stft_r = librosa.stft(stereo[:, 1], n_fft=N_FFT, hop_length=HOP_LENGTH)
@@ -97,6 +99,8 @@ def split_residual(
     component_mags: list[tuple[str, str, str, np.ndarray]] = []
     safe_harm = np.maximum(harm_mag, 0.0)
     if float(np.max(safe_harm)) > 1e-7 and n_harm_nmf >= 2 and safe_harm.shape[1] >= 4:
+        from sklearn.decomposition import NMF
+
         nmf = NMF(
             n_components=n_harm_nmf,
             init="nndsvd",

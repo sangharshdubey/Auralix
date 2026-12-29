@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from auralix.ai.labeler import TaggerFn
-from auralix.ai.separator import BackendSeparatorFn
 from auralix.api.jobs import ProjectStore
 from auralix.api.routes import router
 from auralix.api.ws import ConnectionHub
 from auralix.cloud import CloudClient, CloudJobManager
 from auralix.config import load_config
+
+if TYPE_CHECKING:
+    from auralix.ai.labeler import TaggerFn
+    from auralix.ai.separator import BackendSeparatorFn
 
 
 def _resolve_hrtf(default_path: Path, hrtf_dir: Path) -> Path:
