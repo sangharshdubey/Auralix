@@ -9,6 +9,25 @@ import type {
   WsEvent,
 } from '../types/auralix';
 
+const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+const API_BASE = RAW_API_BASE.replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  if (!path || /^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE ? `${API_BASE}${normalized}` : normalized;
+}
+
+export function wsUrl(path: string): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  if (API_BASE) {
+    const wsBase = API_BASE.replace(/^http:\/\//i, 'ws://').replace(/^https:\/\//i, 'wss://');
+    return `${wsBase}${normalized}`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${proto}://${window.location.host}${normalized}`;
+}
+
 async function readJson<T>(resp: Response): Promise<T> {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
@@ -22,12 +41,12 @@ async function readJson<T>(resp: Response): Promise<T> {
 }
 
 export async function fetchHealth(): Promise<HealthInfo> {
-  const resp = await fetch('/api/health');
+  const resp = await fetch(apiUrl('/api/health'));
   return readJson<HealthInfo>(resp);
 }
 
 export async function fetchSongs(): Promise<SongSummary[]> {
-  const resp = await fetch('/api/songs');
+  const resp = await fetch(apiUrl('/api/songs'));
   const data = await readJson<{ songs: SongSummary[] }>(resp);
   return data.songs;
 }
@@ -35,7 +54,7 @@ export async function fetchSongs(): Promise<SongSummary[]> {
 export async function uploadSongFile(file: File): Promise<SongSummary> {
   const form = new FormData();
   form.append('file', file);
-  const resp = await fetch('/api/songs/upload', { method: 'POST', body: form });
+  const resp = await fetch(apiUrl('/api/songs/upload'), { method: 'POST', body: form });
   return readJson<SongSummary>(resp);
 }
 
@@ -45,47 +64,53 @@ export async function startSeparation(
   cloud = false
 ): Promise<JobInfo> {
   const resp = await fetch(
-    `/api/songs/${songId}/separate?preview=${preview ? 'true' : 'false'}&cloud=${cloud ? 'true' : 'false'}`,
+    apiUrl(
+      `/api/songs/${songId}/separate?preview=${preview ? 'true' : 'false'}&cloud=${cloud ? 'true' : 'false'}`
+    ),
     { method: 'POST' }
   );
   return readJson<JobInfo>(resp);
 }
 
 export async function fetchCloudStatus(): Promise<CloudStatus> {
-  const resp = await fetch('/api/cloud/status');
+  const resp = await fetch(apiUrl('/api/cloud/status'));
   return readJson<CloudStatus>(resp);
 }
 
 export async function fetchCloudDatasets(): Promise<CloudDatasetEntry[]> {
-  const resp = await fetch('/api/cloud/datasets');
+  const resp = await fetch(apiUrl('/api/cloud/datasets'));
   const data = await readJson<{ datasets: CloudDatasetEntry[] }>(resp);
   return data.datasets;
 }
 
 export async function deleteCloudDataset(slug: string): Promise<{ deleted: boolean; slug: string }> {
-  const resp = await fetch(`/api/cloud/datasets?slug=${encodeURIComponent(slug)}`, {
+  const resp = await fetch(apiUrl(`/api/cloud/datasets?slug=${encodeURIComponent(slug)}`), {
     method: 'DELETE',
   });
   return readJson<{ deleted: boolean; slug: string }>(resp);
 }
 
 export async function cancelJob(jobId: string): Promise<{ cancelled: boolean; kernel_url?: string | null }> {
-  const resp = await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+  const resp = await fetch(apiUrl(`/api/jobs/${jobId}/cancel`), { method: 'POST' });
   return readJson<{ cancelled: boolean; kernel_url?: string | null }>(resp);
 }
 
 export async function fetchStems(songId: string): Promise<{ stems: StemInfo[]; device_used: string | null }> {
-  const resp = await fetch(`/api/songs/${songId}/stems`);
-  return readJson<{ stems: StemInfo[]; device_used: string | null }>(resp);
+  const resp = await fetch(apiUrl(`/api/songs/${songId}/stems`));
+  const data = await readJson<{ stems: StemInfo[]; device_used: string | null }>(resp);
+  return {
+    ...data,
+    stems: data.stems.map((s) => ({ ...s, url: apiUrl(s.url) })),
+  };
 }
 
 export async function fetchScene(songId: string): Promise<AuralixScene> {
-  const resp = await fetch(`/api/songs/${songId}/scene`);
+  const resp = await fetch(apiUrl(`/api/songs/${songId}/scene`));
   return readJson<AuralixScene>(resp);
 }
 
 export async function saveScene(songId: string, scene: AuralixScene): Promise<AuralixScene> {
-  const resp = await fetch(`/api/songs/${songId}/scene`, {
+  const resp = await fetch(apiUrl(`/api/songs/${songId}/scene`), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(scene),
@@ -95,12 +120,12 @@ export async function saveScene(songId: string, scene: AuralixScene): Promise<Au
 
 export async function startOfflineRender(songId: string, includeEq?: boolean): Promise<JobInfo> {
   const qs = typeof includeEq === 'boolean' ? `?include_eq=${includeEq ? 'true' : 'false'}` : '';
-  const resp = await fetch(`/api/songs/${songId}/render${qs}`, { method: 'POST' });
+  const resp = await fetch(apiUrl(`/api/songs/${songId}/render${qs}`), { method: 'POST' });
   return readJson<JobInfo>(resp);
 }
 
 export async function fetchJob(jobId: string): Promise<JobInfo> {
-  const resp = await fetch(`/api/jobs/${jobId}`);
+  const resp = await fetch(apiUrl(`/api/jobs/${jobId}`));
   return readJson<JobInfo>(resp);
 }
 
@@ -134,7 +159,7 @@ export interface EvalResponse {
 }
 
 export async function submitEvalResult(payload: EvalSubmission): Promise<{ saved: boolean }> {
-  const resp = await fetch('/api/eval/results', {
+  const resp = await fetch(apiUrl('/api/eval/results'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -143,7 +168,7 @@ export async function submitEvalResult(payload: EvalSubmission): Promise<{ saved
 }
 
 export async function fetchEvalResults(): Promise<EvalResponse> {
-  const resp = await fetch('/api/eval/results');
+  const resp = await fetch(apiUrl('/api/eval/results'));
   return readJson<EvalResponse>(resp);
 }
 
@@ -152,8 +177,7 @@ export function openSongSocket(
   onEvent: (event: WsEvent) => void,
   onStatus: (connected: boolean) => void
 ): WebSocket {
-  const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${window.location.host}/ws/${songId}`);
+  const ws = new WebSocket(wsUrl(`/ws/${songId}`));
   ws.onopen = () => onStatus(true);
   ws.onclose = () => onStatus(false);
   ws.onerror = () => onStatus(false);

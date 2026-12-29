@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  apiUrl,
   cancelJob,
   deleteCloudDataset,
   fetchCloudDatasets,
@@ -476,7 +477,8 @@ function MainStudioApp() {
               void loadSeparatedSong(song);
             }
           } else if (event.task === 'render') {
-            const dl = (event.result as { download_url?: string } | undefined)?.download_url;
+            const rawDl = (event.result as { download_url?: string } | undefined)?.download_url;
+            const dl = rawDl ? apiUrl(rawDl) : undefined;
             setRenderJob({
               job_id: event.job_id,
               song_id: song.song_id,

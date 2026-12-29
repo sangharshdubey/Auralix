@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Download, FileCode2, Upload } from 'lucide-react';
+import { apiUrl } from '../api/client';
 import { cartesianToSpherical, sphericalToCartesian } from '../audio/coords';
 import type { ParsedAutoEqProfile } from '../audio/outputTuning';
 import type {
@@ -119,7 +120,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const handleExportAdm = () => {
     if (!songId) return;
     const a = document.createElement('a');
-    a.href = `/api/songs/${songId}/scene/adm.xml`;
+    a.href = apiUrl(`/api/songs/${songId}/scene/adm.xml`);
     a.download = `auralix_${songId}_adm.xml`;
     document.body.appendChild(a);
     a.click();

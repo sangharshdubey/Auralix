@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Compass, Crosshair } from 'lucide-react';
+import { wsUrl } from '../api/client';
 
 interface PhoneGyroViewProps {
   initialSongId: string;
@@ -46,8 +47,7 @@ export const PhoneGyroView: React.FC<PhoneGyroViewProps> = ({ initialSongId }) =
       }
     }
 
-    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${window.location.host}/ws/${encodeURIComponent(songId.trim())}`);
+    const ws = new WebSocket(wsUrl(`/ws/${encodeURIComponent(songId.trim())}`));
     ws.onopen = () => {
       setConnected(true);
       setStreaming(true);

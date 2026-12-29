@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Pause, Play, RefreshCw } from 'lucide-react';
-import { fetchEvalResults, submitEvalResult, type EvalSummary } from '../api/client';
+import { apiUrl, fetchEvalResults, submitEvalResult, type EvalSummary } from '../api/client';
 import type { AbMode, AuralixScene, SongSummary } from '../types/auralix';
 
 interface EvaluationViewProps {
@@ -282,7 +282,7 @@ export const EvaluationView: React.FC<EvaluationViewProps> = ({
               RESULTS SUMMARY
             </h2>
             <a
-              href="/api/eval/results.csv"
+              href={apiUrl('/api/eval/results.csv')}
               className="ctrl-btn"
               style={{ height: 26, padding: '0 10px', fontSize: 10, textDecoration: 'none' }}
             >

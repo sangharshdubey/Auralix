@@ -7,6 +7,7 @@ import type {
   OutputTuningConfig,
   RoomConfig,
 } from '../types/auralix';
+import { apiUrl } from '../api/client';
 import { cartesianToSpherical, rotateInverseHeadPose } from './coords';
 import { measureIntegratedLufs } from './lufs';
 import {
@@ -578,7 +579,7 @@ export class WebAudioSpatialEngine {
     this.stop();
 
     const fetchDecode = async (url: string): Promise<AudioBuffer> => {
-      const resp = await fetch(url);
+      const resp = await fetch(apiUrl(url));
       if (!resp.ok) throw new Error(`Failed to fetch audio (${resp.status}): ${url}`);
       const arr = await resp.arrayBuffer();
       return ctx.decodeAudioData(arr);
